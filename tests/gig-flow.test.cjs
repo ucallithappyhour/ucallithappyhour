@@ -1,0 +1,155 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+
+function load(file, imports = {}, clock = Date) {
+  const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText;
+  const exports = {};
+  vm.runInNewContext(code, { exports, require: name => {
+    if (!(name in imports)) throw Error(`Unexpected import ${name}`);
+    return imports[name];
+  }, Date: clock, Intl, console, process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'test-only' } } });
+  return exports;
+}
+const schedule = load('lib/gigSchedule.ts');
+const gig = (id, start_time, end_time, extra = {}) => ({ id, gig_date: '2026-11-10', start_time, end_time, recurring_type: 'One-Time', ...extra });
+const shows = [gig(1, '17:00', '19:00'), gig(2, '20:00', '22:00')];
+const at = (gigs, time, count = 4) => schedule.upcomingGigOccurrences(gigs, new Date(time), count);
+
+test('same-day selection advances at the end and starts the second show', () => {
+  assert.equal(at(shows, '2026-11-10T23:00:00Z')[0].gig.id, 1);
+  assert.equal(at(shows, '2026-11-11T00:00:00Z')[0].gig.id, 2);
+  assert.equal(at(shows, '2026-11-11T00:30:00Z')[0].isPlaying, false);
+  const second = at(shows, '2026-11-11T01:00:00Z')[0];
+  assert.equal(second.gig.id, 2); assert.equal(second.isPlaying, true);
+  assert.equal(second.occurrenceDate, '2026-11-10');
+  assert.equal(at(shows, '2026-11-11T03:00:00Z').length, 0);
+});
+test('input order does not determine the next show', () => {
+  assert.equal(at([...shows].reverse(), '2026-11-10T21:00:00Z')[0].gig.id, 1);
+});
+test('overnight show retains original occurrence date until end', () => {
+  const overnight = [gig(1, '22:00', '02:00')];
+  const selected = at(overnight, '2026-11-11T05:30:00Z')[0];
+  assert.equal(selected.isPlaying, true); assert.equal(selected.occurrenceDate, '2026-11-10');
+  assert.equal(at(overnight, '2026-11-11T07:00:00Z').length, 0);
+});
+test('weekly shows advance after ending, including old anchors', () => {
+  const weekly = [gig(1, '17:00', '19:00', {gig_date:'2020-11-10',recurring_type:'Weekly'})];
+  assert.equal(at(weekly, '2026-11-11T01:00:00Z')[0].occurrenceDate, '2026-11-17');
+  assert.equal(at(weekly, '2026-11-10T23:00:00Z')[0].isPlaying, true);
+});
+test('monthly dates clamp short months without drifting', () => {
+  const monthly = [gig(1,'17:00','19:00',{gig_date:'2026-01-31',recurring_type:'Monthly'})];
+  assert.equal(at(monthly,'2026-02-01T12:00:00Z')[0].occurrenceDate, '2026-02-28');
+  assert.equal(at(monthly,'2026-02-01T12:00:00Z')[1].occurrenceDate, '2026-03-31');
+});
+test('viewer timezone does not change Eastern selection; summer DST works', () => {
+  const previous = process.env.TZ;
+  try {
+    for (const zone of ['UTC','America/Los_Angeles','Asia/Tokyo']) {
+      process.env.TZ = zone;
+      assert.equal(at(shows,'2026-11-11T01:30:00Z')[0].gig.id,2);
+      assert.equal(at([gig(1,'17:00','19:00',{gig_date:'2026-07-10'})],'2026-07-10T21:00:00Z')[0].isPlaying,true);
+    }
+  } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+});
+test('single gig, missing times, and invalid dates are handled', () => {
+  assert.equal(at([shows[0]],'2026-11-10T23:00:00Z')[0].gig.id,1);
+  assert.equal(at([gig(1,null,null)],'2026-11-10T23:00:00Z')[0].isPlaying,false);
+  assert.equal(at([gig(1,'17:00','19:00',{gig_date:'2026-02-30'})],'2026-02-01T12:00:00Z').length,0);
+});
+
+class FixedDate extends Date {
+  constructor(...args) { super(...(args.length ? args : ['2026-11-11T01:30:00Z'])); }
+  static now() { return new Date('2026-11-11T01:30:00Z').getTime(); }
+}
+function mockDatabase(responses, user = {email:'owner@example.com'}) {
+  const calls = [];
+  const db = { auth: {getUser: async () => ({data:{user},error:null})}, from(table) {
+    const operations = [];
+    const call = {table, operations}; calls.push(call);
+    const chain = {};
+    for (const method of ['select','eq','in','insert','update','maybeSingle']) {
+      chain[method] = (...args) => {operations.push([method,...args]); return chain;};
+    }
+    chain.then = (resolve, reject) => {
+      const next = responses.shift();
+      if (!next) return Promise.reject(Error(`Unexpected database call ${table}`)).then(resolve,reject);
+      assert.equal(table,next.table);
+      return Promise.resolve({error:null,...next.result}).then(resolve,reject);
+    };
+    return chain;
+  }};
+  return {db,calls};
+}
+function endpoint(file, responses, user) {
+  const mock = mockDatabase(responses, user);
+  const module = load(file, {
+    'next/server': {NextResponse:{json:(body,opts) => ({body,status:opts?.status || 200})}},
+    '@supabase/supabase-js': {createClient:() => mock.db},
+    '../../../lib/gigSchedule': load('lib/gigSchedule.ts',{},FixedDate)
+  },FixedDate);
+  return {...mock, post:(body, token='test-token') => module.POST({
+    headers: new Headers(token ? {authorization:`Bearer ${token}`} : {}), json: async () => body
+  })};
+}
+const requestBody = {song:'Song',artist:'Band',artist_slug:'brian-quinn',gig_id:2,occurrence_date:'2026-11-10',visitor_id:'visitor',request_type:'tonight'};
+const activeGig = {...shows[1],artist_slug:'brian-quinn',allow_requests:true};
+const row = (table,data,extra={}) => ({table,result:{data,...extra}});
+const occurrence = {status:'active',archive_at:'2026-11-11T05:00:00Z'};
+
+test('disabled gig is rejected even through a direct request', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',{...activeGig,allow_requests:false})]);
+  assert.equal((await e.post(requestBody)).status,403);
+  assert.equal(e.calls.some(c=>c.operations.some(o=>o[0]==='insert')),false);
+});
+test('cross-artist gig rejected', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',null)]);
+  assert.equal((await e.post(requestBody)).status,400);
+});
+test('expired first-show link rejected during second show', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',shows[0])]);
+  assert.equal((await e.post({...requestBody,gig_id:1})).status,400);
+});
+test('direct QR request resolves to second gig and preserves occurrence date', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[
+    row('gigs',shows),row('gigs',activeGig),row('gig_occurrences',occurrence),
+    row('song_requests',null,{count:0}),row('song_requests',null)
+  ]);
+  assert.equal((await e.post({...requestBody,gig_id:null,occurrence_date:null})).status,200);
+  const payload=e.calls.at(-1).operations.find(o=>o[0]==='insert')[1];
+  assert.equal(payload.gig_id,2);assert.equal(payload.occurrence_date,'2026-11-10');
+});
+test('missing occurrence remains an explicit error, without creating database rows', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig),row('gig_occurrences',null)]);
+  assert.equal((await e.post(requestBody)).status,400);
+});
+test('three request limit remains enforced per occurrence', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig),row('gig_occurrences',occurrence),row('song_requests',null,{count:3})]);
+  assert.equal((await e.post(requestBody)).status,429);
+});
+test('general future suggestions remain available without a gig', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('song_requests',null)]);
+  assert.equal((await e.post({...requestBody,request_type:'future',gig_id:null,occurrence_date:null})).status,200);
+});
+test('status updates require a login', async () => {
+  const e=endpoint('app/api/song-request-status/route.ts',[]);
+  assert.equal((await e.post({ids:[1],status:'played'},null)).status,401);assert.equal(e.calls.length,0);
+});
+test('status updates reject another artists request without writing', async () => {
+  const e=endpoint('app/api/song-request-status/route.ts',[row('artists',[{artist_slug:'brian-quinn'}]),row('song_requests',[{id:1,artist_slug:'someone-else'}])]);
+  assert.equal((await e.post({ids:[1],status:'played'})).status,403);
+  assert.equal(e.calls.some(c=>c.operations.some(o=>o[0]==='update')),false);
+});
+test('owner can update requests, including existing playlist workflow', async () => {
+  for (const status of ['played','skipped','reviewed','added_to_playlist']) {
+    const e=endpoint('app/api/song-request-status/route.ts',[row('artists',[{artist_slug:'brian-quinn'}]),row('song_requests',[{id:1,artist_slug:'brian-quinn'}]),row('song_requests',null)]);
+    assert.equal((await e.post({ids:[1],status})).status,200);
+    assert.ok(e.calls.at(-1).operations.some(o=>o[0]==='in' && o[1]==='artist_slug'));
+  }
+});

@@ -611,35 +611,28 @@ export default function DashboardPage() {
 
     if (ids.length === 0) return;
 
-    setRequests((current) =>
-      current.filter(
-        (request) =>
-          !ids.includes(request.id)
-      )
-    );
-
-    const response = await fetch(
-      "/api/song-request-status",
-      {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      setMessage("Please log in through My Account to manage requests.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/song-request-status", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`
         },
-        body: JSON.stringify({
-          ids,
-          status
-        })
+        body: JSON.stringify({ ids, status })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(`Could not update request: ${data.error}`);
+        return;
       }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      setMessage(
-        `Could not update request: ${data.error}`
-      );
-
-      loadArtistAndRequests(false);
+      setRequests(current => current.filter(request => !ids.includes(request.id)));
+    } catch {
+      setMessage("Could not update request. Please try again.");
     }
   }
 

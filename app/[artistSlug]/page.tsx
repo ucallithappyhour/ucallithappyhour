@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { trackAnalyticsEvent } from "../../lib/analytics";
+import { upcomingGigOccurrences } from "../../lib/gigSchedule";
 
 type ArtistProfile = {
   artist_slug: string;
@@ -32,11 +33,6 @@ type Gig = {
   allow_requests: boolean | null;
 };
 
-type GigOccurrence = {
-  gig: Gig;
-  occurrenceDate: Date;
-};
-
 function normalizeExternalUrl(url: string | null) {
   if (!url) return "";
 
@@ -58,6 +54,7 @@ export default function DynamicArtistPage() {
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [gigs, setGigs] = useState<Gig[]>([]);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => new Date());
 
   async function loadArtist() {
     const { data, error } = await supabase
@@ -105,73 +102,15 @@ export default function DynamicArtistPage() {
     return `${formatTime(start)} - ${formatTime(end)}`;
   }
 
-  function formatGigDateForDisplay(dateValue: Date | null) {
+  function formatGigDateForDisplay(dateValue: string | null) {
     if (!dateValue) return "Date TBD";
 
-    return dateValue.toLocaleDateString([], {
+    return new Date(`${dateValue}T12:00:00`).toLocaleDateString([], {
       weekday: "short",
       month: "short",
       day: "numeric",
       year: "numeric"
     });
-  }
-
-  function getNextOccurrence(gig: Gig) {
-    if (!gig.gig_date) return null;
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const date = new Date(`${gig.gig_date}T12:00:00`);
-
-    if (gig.recurring_type === "Weekly") {
-      while (date < today) {
-        date.setDate(date.getDate() + 7);
-      }
-    } else if (gig.recurring_type === "Monthly") {
-      while (date < today) {
-        date.setMonth(date.getMonth() + 1);
-      }
-    } else if (date < today) {
-      return null;
-    }
-
-    return date;
-  }
-
-  function buildGigOccurrences(gigList: Gig[]) {
-    const occurrences: GigOccurrence[] = [];
-
-    gigList.forEach((gig) => {
-      const firstOccurrence = getNextOccurrence(gig);
-      if (!firstOccurrence) return;
-
-      const repeatCount =
-        gig.recurring_type === "Weekly" || gig.recurring_type === "Monthly"
-          ? 4
-          : 1;
-
-      for (let index = 0; index < repeatCount; index++) {
-        const occurrenceDate = new Date(firstOccurrence);
-
-        if (gig.recurring_type === "Weekly") {
-          occurrenceDate.setDate(firstOccurrence.getDate() + index * 7);
-        }
-
-        if (gig.recurring_type === "Monthly") {
-          occurrenceDate.setMonth(firstOccurrence.getMonth() + index);
-        }
-
-        occurrences.push({
-          gig,
-          occurrenceDate
-        });
-      }
-    });
-
-    return occurrences.sort(
-      (a, b) => a.occurrenceDate.getTime() - b.occurrenceDate.getTime()
-    );
   }
 
   useEffect(() => {
@@ -183,6 +122,10 @@ export default function DynamicArtistPage() {
         event_type: "artist_page_view"
       });
     }
+    const refresh = () => { setNow(new Date()); if (artistSlug) loadGigs(); };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [artistSlug]);
 
   if (loading) {
@@ -225,7 +168,7 @@ export default function DynamicArtistPage() {
   const instagramUrl = normalizeExternalUrl(artist.instagram);
   const youtubeUrl = normalizeExternalUrl(artist.youtube);
 
-  const upcomingOccurrences = buildGigOccurrences(gigs);
+  const upcomingOccurrences = upcomingGigOccurrences(gigs, now);
   const nextOccurrence = upcomingOccurrences[0] || null;
 
   function openTipLink() {
@@ -236,7 +179,7 @@ export default function DynamicArtistPage() {
       event_type: "tip_link_click",
       gig_id: nextOccurrence?.gig.id || null,
       occurrence_date:
-        nextOccurrence?.occurrenceDate.toLocaleDateString("en-CA") || null
+        nextOccurrence?.occurrenceDate || null
     });
 
     window.open(tipUrl, "_blank", "noopener,noreferrer");
@@ -295,19 +238,24 @@ export default function DynamicArtistPage() {
                   : "Upcoming gigs coming soon"}
               </div>
 
+{nextOccurrence?.isPlaying && <p className="details">Playing Now</p>}
+
+{nextOccurrence?.gig.allow_requests === false ? (
+  <p className="details">Requests Disabled</p>
+) : (
 <Link
   className="btn"
   href={
     nextOccurrence
       ? `/${artist.artist_slug}/request-song?gig=${
           nextOccurrence.gig.id
-        }&occurrence=${nextOccurrence.occurrenceDate
-          .toLocaleDateString("en-CA")}`
+        }&occurrence=${nextOccurrence.occurrenceDate}`
       : `/${artist.artist_slug}/request-song`
   }
 >
   Request a Song
 </Link>
+)}
 
               {logo && (
                 <div
@@ -373,7 +321,7 @@ export default function DynamicArtistPage() {
   ) : (
     upcomingOccurrences.map((occurrence) => (
       <div
-        key={`${occurrence.gig.id}-${occurrence.occurrenceDate.toISOString()}`}
+        key={`${occurrence.gig.id}-${occurrence.occurrenceDate}`}
         style={{
           borderTop: "1px solid #333",
           paddingTop: 14,
@@ -426,11 +374,9 @@ export default function DynamicArtistPage() {
           {occurrence.gig.allow_requests !== false ? (
             <Link
   className="btn secondary"
-  href={`/${artist.artist_slug}/request-song?type=future&gig=${
+  href={`/${artist.artist_slug}/request-song?type=${occurrence.isPlaying ? "tonight" : "future"}&gig=${
     occurrence.gig.id
-  }&occurrence=${occurrence.occurrenceDate.toLocaleDateString(
-    "en-CA"
-  )}`}
+  }&occurrence=${occurrence.occurrenceDate}`}
 >
   Request Songs For This Gig
 </Link>

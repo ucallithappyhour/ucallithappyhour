@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { upcomingGigOccurrences, easternDateKey } from "../lib/gigSchedule";
 
 type Artist = {
   artist_slug: string;
@@ -91,210 +92,6 @@ function gigDetails(gig: Gig | undefined) {
 }
 
 
-/***************************************************************
- * LOCAL DATE HELPERS
- ***************************************************************/
-
-function getLocalDateString() {
-
-  const now =
-    new Date();
-
-  const year =
-    now.getFullYear();
-
-  const month =
-    String(
-      now.getMonth() + 1
-    ).padStart(2, "0");
-
-  const day =
-    String(
-      now.getDate()
-    ).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-
-function dateToLocalString(
-  date: Date
-) {
-
-  const year =
-    date.getFullYear();
-
-  const month =
-    String(
-      date.getMonth() + 1
-    ).padStart(2, "0");
-
-  const day =
-    String(
-      date.getDate()
-    ).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-
-/***************************************************************
- * CALCULATE NEXT OCCURRENCE
- *
- * Handles:
- *   One-Time
- *   Weekly
- *   Monthly
- ***************************************************************/
-
-function getNextGigDate(
-  gig: Gig
-): string | null {
-
-  if (!gig.gig_date) {
-    return null;
-  }
-
-
-  const todayString =
-    getLocalDateString();
-
-
-  const original =
-    new Date(
-      `${gig.gig_date}T12:00:00`
-    );
-
-
-  const today =
-    new Date(
-      `${todayString}T12:00:00`
-    );
-
-
-  const recurring =
-    String(
-      gig.recurring_type || ""
-    )
-      .trim()
-      .toLowerCase();
-
-
-  /***********************************************************
-   * ONE-TIME
-   ***********************************************************/
-
-  if (
-    !recurring ||
-    recurring === "one-time" ||
-    recurring === "one time" ||
-    recurring === "once"
-  ) {
-
-    return gig.gig_date >= todayString
-      ? gig.gig_date
-      : null;
-  }
-
-
-  /***********************************************************
-   * WEEKLY
-   ***********************************************************/
-
-  if (
-    recurring.includes("week")
-  ) {
-
-    const next =
-      new Date(original);
-
-
-    while (
-      next < today
-    ) {
-
-      next.setDate(
-        next.getDate() + 7
-      );
-    }
-
-
-    return dateToLocalString(
-      next
-    );
-  }
-
-
-  /***********************************************************
-   * MONTHLY
-   ***********************************************************/
-
-  if (
-    recurring.includes("month")
-  ) {
-
-    const originalDay =
-      original.getDate();
-
-
-    let next =
-      new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        originalDay,
-        12,
-        0,
-        0
-      );
-
-
-    if (
-      next < today
-    ) {
-
-      next =
-        new Date(
-          today.getFullYear(),
-          today.getMonth() + 1,
-          originalDay,
-          12,
-          0,
-          0
-        );
-    }
-
-
-    return dateToLocalString(
-      next
-    );
-  }
-
-
-  /***********************************************************
-   * FALLBACK
-   ***********************************************************/
-
-  return gig.gig_date >= todayString
-    ? gig.gig_date
-    : null;
-}
-
-
-function isToday(
-  dateValue: string | null
-) {
-
-  if (!dateValue) {
-    return false;
-  }
-
-  return (
-    dateValue ===
-    getLocalDateString()
-  );
-}
-
-
 function todayGigDetails(
   gig: Gig | undefined
 ) {
@@ -361,9 +158,9 @@ export default function Home() {
    * LOAD ARTISTS + GIGS
    *************************************************************/
 
-  async function loadArtistsAndGigs() {
+  async function loadArtistsAndGigs(showLoading = true) {
 
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setMessage("");
 
 
@@ -462,134 +259,17 @@ export default function Home() {
     }
 
 
-    /***********************************************************
-     * EXPAND EACH RECORD TO ITS NEXT OCCURRENCE
-     ***********************************************************/
-
-    const upcomingGigs:
-      Gig[] =
-      [];
-
-
-    (gigData || []).forEach(
-      gig => {
-
-        const nextDate =
-          getNextGigDate(
-            gig
-          );
-
-
-        if (!nextDate) {
-          return;
-        }
-
-
-        upcomingGigs.push({
-          ...gig,
-          gig_date:
-            nextDate
-        });
-      }
-    );
-
-
-    /***********************************************************
-     * SORT BY NEXT ACTUAL DATE + START TIME
-     ***********************************************************/
-
-    upcomingGigs.sort(
-      (a, b) => {
-
-        const dateA =
-          a.gig_date || "";
-
-        const dateB =
-          b.gig_date || "";
-
-
-        if (
-          dateA !== dateB
-        ) {
-
-          return (
-            dateA.localeCompare(
-              dateB
-            )
-          );
-        }
-
-
-        const timeA =
-          a.start_time || "99:99";
-
-        const timeB =
-          b.start_time || "99:99";
-
-
-        return (
-          timeA.localeCompare(
-            timeB
-          )
-        );
-      }
-    );
-
-
-    /***********************************************************
-     * NEXT GIG FOR EACH ARTIST
-     *
-     * Because upcomingGigs is already sorted,
-     * first appearance for an artist = nearest gig.
-     ***********************************************************/
-
-    const nextGigs:
-      Record<string, Gig> =
-      {};
-
-
-    let firstTodayGig:
-      Gig | null =
-      null;
-
-
-    upcomingGigs.forEach(
-      gig => {
-
-        if (
-          !nextGigs[
-            gig.artist_slug
-          ]
-        ) {
-
-          nextGigs[
-            gig.artist_slug
-          ] =
-            gig;
-        }
-
-
-        if (
-          !firstTodayGig &&
-          isToday(
-            gig.gig_date
-          )
-        ) {
-
-          firstTodayGig =
-            gig;
-        }
-      }
-    );
-
-
-    setGigsByArtist(
-      nextGigs
-    );
-
-    setTodayGig(
-      firstTodayGig
-    );
+    const now = new Date();
+    const occurrences = upcomingGigOccurrences((gigData || []) as Gig[], now, 1);
+    const nextGigs: Record<string, Gig> = {};
+    for (const occurrence of occurrences) {
+      const gig = { ...occurrence.gig, gig_date: occurrence.occurrenceDate };
+      if (!nextGigs[gig.artist_slug]) nextGigs[gig.artist_slug] = gig;
+    }
+    const featured = occurrences.find(item => item.isPlaying)
+      || occurrences.find(item => item.occurrenceDate === easternDateKey(now));
+    setGigsByArtist(nextGigs);
+    setTodayGig(featured ? { ...featured.gig, gig_date: featured.occurrenceDate } : null);
 
     setLoading(false);
   }
@@ -598,7 +278,10 @@ export default function Home() {
   useEffect(() => {
 
     loadArtistsAndGigs();
-
+    const refresh = () => { loadArtistsAndGigs(false); };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
 
 

@@ -302,31 +302,14 @@ if (!visitorId) {
     return;
   }
 
-const todayKey = new Date().toLocaleDateString("en-CA", {
-  timeZone: "America/New_York",
-});
-
-const requestLimitKey =
-  mode === "future"
-    ? [
-        "ucihh-request-count",
-        resolvedArtistSlug,
-        "future",
-        gigIdFromUrl || "no-gig",
-        occurrenceDateFromUrl || "no-occurrence"
-      ].join("-")
-    : [
-        "ucihh-request-count",
-        resolvedArtistSlug,
-        "tonight",
-        gigIdFromUrl || "no-gig",
-        occurrenceDateFromUrl || "no-occurrence"
-      ].join("-");
-
-const currentRequestCount = parseInt(
-  localStorage.getItem(requestLimitKey) ?? "0",
-  10
-);
+// Direct QR links are resolved to a performance by the server. Do not reuse
+// a "no-gig" browser counter across different shows on those links.
+const requestLimitKey = gigIdFromUrl && occurrenceDateFromUrl
+  ? ["ucihh-request-count", resolvedArtistSlug, mode, gigIdFromUrl, occurrenceDateFromUrl].join("-")
+  : null;
+const currentRequestCount = requestLimitKey
+  ? parseInt(localStorage.getItem(requestLimitKey) ?? "0", 10)
+  : 0;
 
 if (currentRequestCount >= 3) {
   alert(
@@ -373,7 +356,7 @@ trackAnalyticsEvent({
 
 const newCount = currentRequestCount + 1;
 
-localStorage.setItem(requestLimitKey, String(newCount));
+if (requestLimitKey) localStorage.setItem(requestLimitKey, String(newCount));
 
 if (newCount >= 3) {
   setLimitReached(true);
