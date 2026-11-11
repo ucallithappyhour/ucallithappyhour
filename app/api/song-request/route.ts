@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { upcomingGigOccurrences } from "../../../lib/gigSchedule";
+import { upcomingGigOccurrences, isScheduledOccurrence } from "../../../lib/gigSchedule";
 
 const supabase = createClient(
   "https://xrrowiwkhbfvvnsepgjk.supabase.co",
@@ -56,12 +56,17 @@ export async function POST(request: Request) {
       resolvedOccurrenceDate = selected.occurrenceDate;
     }
 
+    let validatedGig: any = null;
     if (resolvedGigId) {
       const { data: gig, error } = await supabase.from("gigs")
-        .select("id, artist_slug, allow_requests, start_time, end_time")
+        .select("id, artist_slug, allow_requests, gig_date, recurring_type, start_time, end_time")
         .eq("id", resolvedGigId).eq("artist_slug", artist_slug).maybeSingle();
       if (error) return NextResponse.json({ error: "Could not load performance." }, { status: 500 });
       if (!gig) return NextResponse.json({ error: "That performance does not belong to this artist." }, { status: 400 });
+      validatedGig = gig;
+      if (resolvedOccurrenceDate && !isScheduledOccurrence(gig, resolvedOccurrenceDate)) {
+        return NextResponse.json({ error: "That date is not scheduled for this performance." }, { status: 400 });
+      }
       if (gig.allow_requests === false) return NextResponse.json({ error: "Requests are disabled for this performance." }, { status: 403 });
       if (resolvedOccurrenceDate && upcomingGigOccurrences([{
         ...gig, gig_date: resolvedOccurrenceDate, recurring_type: "One-Time"
@@ -90,7 +95,7 @@ export async function POST(request: Request) {
      * and is still active.
      */
     if (resolvedGigId && resolvedOccurrenceDate) {
-      const { data: occurrence, error: occurrenceError } = await supabase
+      let { data: occurrence, error: occurrenceError } = await supabase
         .from("gig_occurrences")
         .select("id, gig_id, occurrence_date, status, archive_at")
         .eq("gig_id", resolvedGigId)
@@ -105,10 +110,26 @@ export async function POST(request: Request) {
       }
 
       if (!occurrence) {
-        return NextResponse.json(
-          { error: "That gig occurrence could not be found." },
-          { status: 400 }
-        );
+        // The gig may have been added after the original occurrence batch was built.
+        // Insert only this validated performance; never overwrite an archived record.
+        const { error: createError } = await supabase.from("gig_occurrences").insert({
+          gig_id: resolvedGigId,
+          occurrence_date: resolvedOccurrenceDate,
+          start_time: validatedGig.start_time || null,
+          end_time: validatedGig.end_time || null
+        });
+        // Another simultaneous request may have inserted the same unique occurrence.
+        if (createError && createError.code !== "23505") {
+          console.error("Could not create gig occurrence", createError);
+          return NextResponse.json({ error: "Could not prepare this performance. Please try again." }, { status: 500 });
+        }
+        const reloaded = await supabase.from("gig_occurrences")
+          .select("id, gig_id, occurrence_date, status, archive_at")
+          .eq("gig_id", resolvedGigId).eq("occurrence_date", resolvedOccurrenceDate).maybeSingle();
+        if (reloaded.error || !reloaded.data) {
+          return NextResponse.json({ error: "Could not load this performance. Please try again." }, { status: 500 });
+        }
+        occurrence = reloaded.data;
       }
 
       if (

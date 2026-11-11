@@ -83,3 +83,19 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
   return result.sort((a, b) => Number(b.isPlaying) - Number(a.isPlaying)
     || (a.isPlaying ? b.start - a.start : a.start - b.start));
 }
+
+/** Verify user-supplied dates against the saved schedule before creating records. */
+export function isScheduledOccurrence(gig: ScheduledGig, date: string): boolean {
+  if (!gig.gig_date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const target = new Date(`${date}T00:00:00Z`);
+  const anchor = new Date(`${gig.gig_date}T00:00:00Z`);
+  if (!Number.isFinite(target.getTime()) || !Number.isFinite(anchor.getTime())
+    || target.toISOString().slice(0, 10) !== date || target < anchor) return false;
+  const recurrence = (gig.recurring_type || "").trim().toLowerCase();
+  if (recurrence.includes("week")) return (target.getTime() - anchor.getTime()) % (7 * DAY) === 0;
+  if (recurrence.includes("month")) {
+    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    return target.getUTCDate() === Math.min(anchor.getUTCDate(), lastDay);
+  }
+  return date === gig.gig_date;
+}

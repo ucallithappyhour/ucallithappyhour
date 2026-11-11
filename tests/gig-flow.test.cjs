@@ -125,9 +125,45 @@ test('direct QR request resolves to second gig and preserves occurrence date', a
   const payload=e.calls.at(-1).operations.find(o=>o[0]==='insert')[1];
   assert.equal(payload.gig_id,2);assert.equal(payload.occurrence_date,'2026-11-10');
 });
-test('missing occurrence remains an explicit error, without creating database rows', async () => {
-  const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig),row('gig_occurrences',null)]);
-  assert.equal((await e.post(requestBody)).status,400);
+test('new same-day gig creates missing occurrence and accepts the request', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[
+    row('gigs',activeGig),row('gig_occurrences',null),row('gig_occurrences',null),
+    row('gig_occurrences',occurrence),row('song_requests',null,{count:0}),row('song_requests',null)
+  ]);
+  assert.equal((await e.post(requestBody)).status,200);
+  const inserted=e.calls[2].operations.find(o=>o[0]==='insert')[1];
+  assert.equal(inserted.gig_id,2); assert.equal(inserted.occurrence_date,'2026-11-10');
+  assert.equal(inserted.start_time,'20:00'); assert.equal(inserted.end_time,'22:00');
+});
+test('concurrent occurrence creation reloads the existing record', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[
+    row('gigs',activeGig),row('gig_occurrences',null),
+    row('gig_occurrences',null,{error:{code:'23505'}}),row('gig_occurrences',occurrence),
+    row('song_requests',null,{count:0}),row('song_requests',null)
+  ]);
+  assert.equal((await e.post(requestBody)).status,200);
+});
+test('unscheduled dates cannot create occurrence records', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig)]);
+  assert.equal((await e.post({...requestBody,occurrence_date:'2026-11-11'})).status,400);
+  assert.equal(e.calls.length,1);
+});
+test('creation failure does not insert a song request', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[
+    row('gigs',activeGig),row('gig_occurrences',null),row('gig_occurrences',null,{error:{code:'42501'}})
+  ]);
+  assert.equal((await e.post(requestBody)).status,500);
+  assert.equal(e.calls.some(c=>c.table==='song_requests'),false);
+});
+test('archived occurrences are never reopened by a request', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig),row('gig_occurrences',{...occurrence,status:'archived'})]);
+  assert.equal((await e.post(requestBody)).status,400); assert.equal(e.calls.length,2);
+});
+test('recurrence validation accepts actual weekly/monthly dates only', () => {
+  assert.equal(schedule.isScheduledOccurrence({...shows[0],recurring_type:'Weekly'},'2026-11-17'),true);
+  assert.equal(schedule.isScheduledOccurrence({...shows[0],recurring_type:'Weekly'},'2026-11-18'),false);
+  assert.equal(schedule.isScheduledOccurrence({...shows[0],gig_date:'2026-01-31',recurring_type:'Monthly'},'2026-02-28'),true);
+  assert.equal(schedule.isScheduledOccurrence(shows[0],'2026-02-30'),false);
 });
 test('three request limit remains enforced per occurrence', async () => {
   const e=endpoint('app/api/song-request/route.ts',[row('gigs',activeGig),row('gig_occurrences',occurrence),row('song_requests',null,{count:3})]);
