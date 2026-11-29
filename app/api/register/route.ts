@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { supabaseAdmin } from "../../../lib/supabaseAdmin";
+import { getRegistrationPricing } from "../../../lib/registrationPricing";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -16,16 +17,18 @@ export async function POST(request: Request) {
       artistType,
       notes,
       referredBy,
-      referringAgent
+      referringAgent,
+      expectedSetupFee
     } = body;
 
-    const hasArtistReferral =
-      typeof referredBy === "string" && referredBy.trim() !== "";
+    const { setupFee } = getRegistrationPricing(referredBy, referringAgent);
 
-    const hasAgentReferral =
-      typeof referringAgent === "string" && referringAgent.trim() !== "";
-
-    const setupFee = hasAgentReferral ? 74 : hasArtistReferral ? 79 : 99;
+    if (expectedSetupFee !== undefined && expectedSetupFee !== setupFee) {
+      return NextResponse.json(
+        { error: `The current setup fee is $${setupFee}. Please refresh the page to review the price before continuing.` },
+        { status: 409 }
+      );
+    }
 
     if (!artistName || !contactName || !email) {
       return NextResponse.json(
@@ -114,7 +117,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      registrationId
+      registrationId,
+      setupFee
     });
   } catch (error) {
     console.error(error);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { Resend } from "resend";
 import { supabaseAdmin } from "../../../lib/supabaseAdmin";
+import { getPaidRegistrationFee } from "../../../lib/registrationPricing";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -46,6 +47,11 @@ export async function POST(request: Request) {
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
+
+      if (session.payment_status !== "paid") {
+        return NextResponse.json({ received: true });
+      }
+      const actualSetupFee = getPaidRegistrationFee(session);
 
       console.log("Stripe checkout metadata:", session.metadata);
 
@@ -108,7 +114,8 @@ export async function POST(request: Request) {
       const { error: paidError } = await supabaseAdmin
         .from("artist_registrations")
         .update({
-          status: "paid"
+          status: "paid",
+          setup_fee: actualSetupFee
         })
         .eq("id", Number(registrationId));
 
@@ -159,8 +166,6 @@ export async function POST(request: Request) {
           });
         }
       }
-
-      const actualSetupFee = referredBy ? 79 : 99;
 
 const { error: artistCreatedStatusError } = await supabaseAdmin
   .from("artist_registrations")

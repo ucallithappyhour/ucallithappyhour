@@ -8,13 +8,14 @@
 - Signing configuration that reads private material from environment variables.
 - Website Digital Asset Links endpoint, which grants no ownership until actual certificate fingerprints are configured.
 - Play Store copy, icon, feature graphic, data inventory, and test plan.
-- Draft privacy and email-based deletion-request pages, in-app links, and the prepared Google Search Console verification tag; see `privacy-and-verification-review.md` for the review and publication steps.
+- Published privacy and email-based deletion-request pages and in-app links, with Google website verification complete; see `privacy-and-verification-review.md` for status and the request-handling process.
 
 ## Account and publication gates
 
 - [ ] Google approves an accepted organization registration document and the representative's identity.
 - [ ] Review the organization's current legal name/address against the document, D&B record, and payments profile.
-- [ ] Declare trader status; verify the organization website through Search Console; verify phone numbers after Google's prerequisites are satisfied.
+- [x] Verify the organization website through Search Console and Google Play Console (November 29, 2026).
+- [ ] Declare trader status and verify phone numbers after Google's prerequisites are satisfied.
 - [ ] Create the Play application with package `com.ucallithappyhour.app` once account verification enables that action.
 - [ ] Create and privately back up the owner-controlled upload keystore; enable Play App Signing.
 - [ ] Add the actual Play app signing certificate SHA-256 fingerprint to `android/app-link-config.json` and deploy the website endpoint.
@@ -24,8 +25,9 @@
 
 - [ ] Resolve artist onboarding payments. Current `/register` links to Stripe for access to the artist service. TWA packaging does not exempt that flow from Play's Payments policy. Review a Play Billing integration or an applicable approved alternative-billing/external-offers program for the chosen distribution regions before release.
 - [ ] Review direct performer tips separately from artist-service fees. Peer-to-peer payments and physical live services have different treatment; the app must not misdescribe a digital-service fee as a tip.
-- [ ] Publish an accurate privacy policy covering the website and Android app. This change does not silently create a business privacy policy or make unverified deletion/retention promises.
-- [ ] Provide a working account-and-associated-data deletion request path in the app and on a public web page, and establish the actual deletion process.
+- [x] Publish the reviewed privacy policy covering the website and Android app at `https://www.ucallithappyhour.com/privacy`.
+- [x] Publish the account-and-associated-data deletion request page and in-app links at `https://www.ucallithappyhour.com/delete-account`.
+- [ ] Validate the actual ownership-verification and deletion process using a designated test account before final Play declarations. Requests require manual handling through the support inbox.
 - [ ] Complete Data safety with verified collection, sharing, purpose, retention, and deletion answers. The existing website's analytics and account collection still count inside a TWA.
 - [ ] Provide any review access needed for artist-only functionality, without placing production credentials in the repository.
 - [ ] Complete content rating, target audience, countries, ads, and other relevant Play declarations.

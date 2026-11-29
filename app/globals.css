@@ -537,3 +537,20 @@ body {
     text-align: center;
   }
 }
+.cyberWeekOffer {
+  margin: 18px 0 24px;
+  padding: 22px;
+  border: 1px solid #ffd84d;
+  border-radius: 14px;
+  background: rgba(255, 216, 77, 0.09);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.cyberWeekOffer p { margin: 8px 0; }
+.cyberWeekOffer .btn { margin-top: 12px; }
+.cyberWeekLabel { color: #ffd84d; font-weight: 800; letter-spacing: 0.06em; }
+.cyberWeekPrice { font-size: 1.15rem; font-weight: 700; }
+.cyberWeekPrice s { color: #d2d2d2; margin-right: 8px; }
+.cyberWeekPrice strong { color: #ffd84d; font-size: 2rem; margin-right: 8px; }

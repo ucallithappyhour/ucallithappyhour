@@ -1,16 +1,16 @@
 # Privacy, deletion requests, and website verification
 
-This change prepares the remaining website resources in a draft pull request. Publishing the pages and completing Google ownership verification are separate release steps.
+Published November 29, 2026 through PR #13, production commit `15db35ff6f5b513f78e7550c54923e1e6809780d`. Both public pages and their navigation links were checked on the live website. Google Search Console confirmed ownership using the HTML tag, and Google Play Console now shows **Website verified** under the business Google account.
 
-## Proposed public resources
+## Published public resources
 
-- `/privacy`: a privacy-policy draft based on the existing data inventory, naming U Call It Happy Hour, LLC and its business support email.
-- `/delete-account`: a public, no-login-required deletion request page with working email links, plain contact information, separate account/fan instructions, ownership verification, and retention disclosures.
+- `https://www.ucallithappyhour.com/privacy`: the reviewed privacy policy based on the existing data inventory, naming U Call It Happy Hour, LLC and its business support email.
+- `https://www.ucallithappyhour.com/delete-account`: a public, no-login-required deletion request page with working email links, plain contact information, separate account/fan instructions, ownership verification, and retention disclosures.
 - Footer links throughout the app, plus a prominent deletion link in the artist account page. Legal pages do not trigger the installation welcome modal.
 
 The deletion pathway is an email request to `u.call.it.happy.hour@gmail.com`, not an automatic database purge. Google explicitly allows a customer-service email pathway, but the business must actually handle the requests and remove associated personal data. Do not mark this requirement complete merely because a page exists.
 
-Before publishing, the owner should review the privacy text against the service's actual practices and confirm the support process below is staffed and usable. The draft does not invent a fixed deletion deadline, claim that data is never sold, or promise removal of financial records that must be retained.
+Publication was reviewed and approved. The business must keep the text aligned with actual practices and ensure the support process below is staffed and usable. The policy does not invent a fixed deletion deadline, claim that data is never sold, or promise removal of financial records that must be retained.
 
 ## Deletion-request handling
 
@@ -23,18 +23,18 @@ Before publishing, the owner should review the privacy text against the service'
 
 ## Website verification
 
-Google Search Console was opened under `u.call.it.happy.hour@gmail.com`. The unverified URL-prefix property is `https://www.ucallithappyhour.com/`.
+Google Search Console's URL-prefix property `https://www.ucallithappyhour.com/` is verified under `u.call.it.happy.hour@gmail.com`. The existing organization website URL in Play Console matched this property, and Play Console confirmed **Website verified** after its verification request.
 
 The Google verification token is public website-verification data, not a password. `app/layout.tsx` includes Google's provided `google-site-verification` metadata. A preview URL cannot establish ownership of the production `www` origin.
 
-To finish after approval:
+Completed publication and verification:
 
 1. Deploy the reviewed metadata to `https://www.ucallithappyhour.com/`.
 2. Check the public homepage's HTML contains the expected Google verification tag.
 3. Complete the Google Search Console verification for the business Gmail account, then return to Google Play's website verification task.
-4. Keep the verification tag in place after success.
+4. Keep the verification tag in place after success. This remains an ongoing requirement.
 
-The organization registration document, phone verification prerequisites, Play App Signing, payment-policy work, and physical Android testing remain separate release requirements.
+The organization registration document, trader declaration, phone verification prerequisites, Play App Signing, payment-policy work, and remaining Android testing remain separate release requirements. The owner has installed the test APK and reported smooth operation; signed Play-track and broader device testing remain open.
 
 Official references:
 

@@ -11,6 +11,8 @@ Prepared November 29, 2026. Review before submitting to Google Play.
 | App download price | Free |
 | Support email | u.call.it.happy.hour@gmail.com |
 | Website | https://www.ucallithappyhour.com |
+| Privacy policy (published) | https://www.ucallithappyhour.com/privacy |
+| Deletion requests (published) | https://www.ucallithappyhour.com/delete-account |
 | Language | English (United States) |
 
 ## Full description
@@ -48,5 +50,4 @@ Bring your favorite songs to the conversation—and give the crowd a voice in th
 - Complete the content-rating questionnaire from the actual app experience.
 - Confirm target audience, countries, and advertising declaration.
 - Decide how paid artist onboarding will comply with Play's Payments policy before submission; do not assume that the existing Stripe checkout is approved.
-- After business review and deployment, use `https://www.ucallithappyhour.com/privacy` for the privacy policy and `https://www.ucallithappyhour.com/delete-account` for deletion requests.
 - Complete Data safety using the reviewed data inventory in `data-safety-review.md`.

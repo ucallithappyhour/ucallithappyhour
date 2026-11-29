@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { getRegistrationPricing } from "../../../lib/registrationPricing";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -12,7 +13,8 @@ export async function POST(request: Request) {
       artistName,
       email,
       referredBy,
-      referringAgent
+      referringAgent,
+      expectedSetupFee
     } = body;
 
     if (!registrationId) {
@@ -30,13 +32,14 @@ export async function POST(request: Request) {
     const hasAgentReferral =
       typeof referringAgent === "string" && referringAgent.trim() !== "";
 
-    const setupAmount = hasAgentReferral ? 7400 : hasArtistReferral ? 7900 : 9900;
+    const { setupFee, setupAmount, discountType } = getRegistrationPricing(referredBy, referringAgent);
 
-    const discountType = hasAgentReferral
-      ? "agent"
-      : hasArtistReferral
-      ? "artist"
-      : "none";
+    if (expectedSetupFee !== undefined && expectedSetupFee !== setupFee) {
+      return NextResponse.json(
+        { error: `The current setup fee is $${setupFee}. Please refresh the page to review the price before continuing.` },
+        { status: 409 }
+      );
+    }
 
     console.log("Creating checkout session for registration:", {
       registrationId: registrationIdString,
@@ -58,13 +61,17 @@ export async function POST(request: Request) {
             currency: "usd",
             product_data: {
               name:
-                discountType === "agent"
+                discountType === "cyber_week"
+                  ? "U Call It Happy Hour Artist Setup - Cyber Week $50 Offer"
+                  : discountType === "agent"
                   ? "U Call It Happy Hour Artist Setup - Agent Referral Discount"
                   : discountType === "artist"
                   ? "U Call It Happy Hour Artist Setup - Artist Referral Discount"
                   : "U Call It Happy Hour Artist Setup",
               description:
-                discountType === "agent"
+                discountType === "cyber_week"
+                  ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Cyber Week offer applied."
+                  : discountType === "agent"
                   ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Agent referral discount applied."
                   : discountType === "artist"
                   ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Artist referral discount applied."
