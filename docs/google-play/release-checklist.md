@@ -23,7 +23,7 @@
 
 ## Payments, privacy, and app content
 
-- [ ] Resolve artist onboarding payments. Current `/register` links to Stripe for access to the artist service. TWA packaging does not exempt that flow from Play's Payments policy. Review a Play Billing integration or an applicable approved alternative-billing/external-offers program for the chosen distribution regions before release.
+- [ ] Resolve artist onboarding payments. Current `/register` links to Stripe for access to the artist service. TWA packaging does not exempt that flow from Play's Payments policy. Review the current paths and release options in `android-payment-options.md`, then choose the Android onboarding/payment approach before implementation and submission.
 - [ ] Review direct performer tips separately from artist-service fees. Peer-to-peer payments and physical live services have different treatment; the app must not misdescribe a digital-service fee as a tip.
 - [x] Publish the reviewed privacy policy covering the website and Android app at `https://www.ucallithappyhour.com/privacy`.
 - [x] Publish the account-and-associated-data deletion request page and in-app links at `https://www.ucallithappyhour.com/delete-account`.
