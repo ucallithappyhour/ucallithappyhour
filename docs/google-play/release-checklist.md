@@ -33,6 +33,12 @@
 
 ## Device test plan
 
+### Owner-reported device check — November 29, 2026
+
+The owner installed `UCallItHappyHour-Test.apk` on his 2024 Motorola Android phone and reported that it operates smoothly. The test build opens the live website with browser controls, as expected while certificate linking is unconfigured. This is user-reported feedback; the exact phone model and Android version were not recorded.
+
+The signed Play-installed build, verified full-screen launch, dedicated test-gig requests, external-link return, offline recovery, and the broader device/accessibility coverage below still need validation.
+
 Use a dedicated test artist and test gig. Do not send requests to a live performer's queue or run a real payment for testing.
 
 1. Install the debug APK on an Android phone with a supported, up-to-date browser. Confirm app name, icon, launch, back navigation, and normal Custom Tab fallback while links are unverified.
