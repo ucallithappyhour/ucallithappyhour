@@ -16,6 +16,9 @@ function isIosDevice() {
 function isStandalone() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    document.referrer.startsWith("android-app://com.ucallithappyhour.app/") ||
+    document.referrer === "android-app://com.ucallithappyhour.app" ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
@@ -75,6 +78,7 @@ export default function PwaInstaller() {
     }
 
     const handleInstallPrompt = (event: Event) => {
+      if (isStandalone()) return;
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
