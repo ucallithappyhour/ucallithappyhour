@@ -8,6 +8,7 @@
 - Signing configuration that reads private material from environment variables.
 - Website Digital Asset Links endpoint, which grants no ownership until actual certificate fingerprints are configured.
 - Play Store copy, icon, feature graphic, data inventory, and test plan.
+- Draft privacy and email-based deletion-request pages, in-app links, and the prepared Google Search Console verification tag; see `privacy-and-verification-review.md` for the review and publication steps.
 
 ## Account and publication gates
 

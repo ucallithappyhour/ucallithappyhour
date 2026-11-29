@@ -15,6 +15,6 @@ This inventory is based on the repository, not a completed audit of production s
 
 The Android wrapper adds no camera, microphone, contacts, precise location, advertising SDK, or native notification permission. It still displays the web service and inherits its data practices. HTTPS is configured, but a final encryption declaration must account for all relevant service/vendor endpoints.
 
-The code does not currently establish a complete account-and-associated-data deletion process or a public privacy policy. A policy should describe the actual data listed above, public artist/fan-facing content, who receives data, retention, rights and contact instructions. Confirm and implement deletion before marking it available in the Play form.
+Draft `/privacy` and `/delete-account` pages now describe the observed data practices and provide an email request path. They require owner review and deployment, and the business must be ready to verify ownership and fulfill account-and-associated-data deletion requests. A page alone does not prove that the operational deletion process is complete; confirm the workflow before marking it available in the Play form.
 
 Business contact for the reviewed policy: U Call It Happy Hour, LLC — u.call.it.happy.hour@gmail.com.

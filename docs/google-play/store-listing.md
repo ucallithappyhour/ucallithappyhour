@@ -48,5 +48,5 @@ Bring your favorite songs to the conversation—and give the crowd a voice in th
 - Complete the content-rating questionnaire from the actual app experience.
 - Confirm target audience, countries, and advertising declaration.
 - Decide how paid artist onboarding will comply with Play's Payments policy before submission; do not assume that the existing Stripe checkout is approved.
-- Supply final privacy-policy and account-deletion URLs after their implementation and business review.
+- After business review and deployment, use `https://www.ucallithappyhour.com/privacy` for the privacy policy and `https://www.ucallithappyhour.com/delete-account` for deletion requests.
 - Complete Data safety using the reviewed data inventory in `data-safety-review.md`.

@@ -43,7 +43,9 @@ export default function PwaInstaller() {
     "dashboard",
     "register",
     "registrations",
-    "request-song"
+    "request-song",
+    "privacy",
+    "delete-account"
   ]);
 
   const pathParts = pathname.split("/").filter(Boolean);

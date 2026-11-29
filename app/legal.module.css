@@ -1,0 +1,110 @@
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 44px 24px 72px;
+  color: #e7e4dc;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.page h1 {
+  margin: 20px 0 8px;
+  color: #fff;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.page h2 {
+  margin: 36px 0 10px;
+  color: #f4c76b;
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+
+.page p,
+.page li {
+  overflow-wrap: anywhere;
+}
+
+.page a,
+.footer a {
+  color: #f4c76b;
+  text-underline-offset: 4px;
+}
+
+.page a:focus-visible,
+.footer a:focus-visible {
+  outline: 3px solid #f4c76b;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+
+.intro {
+  margin: 16px 0 28px;
+  color: #ccc8c0;
+  font-size: 1.125rem;
+}
+
+.updated {
+  margin-top: 0;
+  color: #b8b5ad;
+}
+
+.requestBox {
+  margin: 28px 0;
+  padding: 26px;
+  border: 1px solid #685431;
+  border-radius: 18px;
+  background: #1b1a17;
+}
+
+.requestBox h2 {
+  margin-top: 0;
+}
+
+.page .button {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: #f4c76b;
+  color: #111;
+  font-weight: 700;
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.page .button:hover {
+  background: #ffda91;
+}
+
+.footer {
+  padding: 28px 24px max(88px, env(safe-area-inset-bottom));
+  border-top: 1px solid #333;
+  color: #b8b5ad;
+  text-align: center;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 26px;
+}
+
+.footerLinks a {
+  padding: 6px 0;
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 28px 20px 48px;
+  }
+
+  .requestBox {
+    padding: 20px;
+  }
+}

@@ -852,6 +852,10 @@ const visibleGigs = gigs
                 Analytics
               </Link>
 
+              <Link className="btn secondary" href="/delete-account">
+                Delete account
+              </Link>
+
               <button className="btn secondary" type="button" onClick={handleLogout}>
                 Log Out
               </button>
