@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CYBER_WEEK_OFFER } from "../../lib/registrationPricing";
+import { useRegistrationPricing } from "../../lib/useRegistrationPricing";
 
 export default function RegisterPage() {
   const [artistName, setArtistName] = useState("");
@@ -18,8 +20,7 @@ export default function RegisterPage() {
   const hasArtistReferral = referredBy.trim() !== "";
   const hasAgentReferral = referringAgent.trim() !== "";
 
-  const setupFee = hasAgentReferral ? 74 : hasArtistReferral ? 79 : 99;
-  const savings = hasAgentReferral ? 25 : hasArtistReferral ? 20 : 0;
+  const { setupFee, savings, isCyberWeek, ready: pricingReady } = useRegistrationPricing(referredBy, referringAgent);
 
   const requiredFieldsComplete =
     artistName.trim() !== "" &&
@@ -59,7 +60,8 @@ export default function RegisterPage() {
           artistType,
           notes,
           referredBy,
-          referringAgent
+          referringAgent,
+          expectedSetupFee: setupFee
         })
       });
 
@@ -81,7 +83,8 @@ export default function RegisterPage() {
           artistName,
           email,
           referredBy,
-          referringAgent
+          referringAgent,
+          expectedSetupFee: setupFee
         })
       });
 
@@ -242,7 +245,19 @@ export default function RegisterPage() {
 
 <section className="accountCard" style={{ marginBottom: 24 }}>
   <h2 style={{ color: "#ffd84d" }}>Investment</h2>
-              {hasAgentReferral || hasArtistReferral ? (
+              {!pricingReady ? (
+                <p style={{ marginTop: 12 }}>Checking current registration price...</p>
+              ) : isCyberWeek ? (
+                <div className="cyberWeekOffer">
+                  <p className="cyberWeekLabel">CYBER WEEK REGISTRATION SALE</p>
+                  <p className="cyberWeekPrice"><s>$99</s> <strong>$50</strong> one-time artist setup</p>
+                  <p>Save $49. All artist setup features included. No coupon needed.</p>
+                  <p>{CYBER_WEEK_OFFER.deadlineLabel}</p>
+                  {(hasAgentReferral || hasArtistReferral) && (
+                    <p>Your referral is tracked. The Cyber Week price replaces the usual referral discount.</p>
+                  )}
+                </div>
+              ) : hasAgentReferral || hasArtistReferral ? (
                 <>
                   <p
                     style={{
@@ -312,7 +327,7 @@ export default function RegisterPage() {
                 email are required. Notes are optional.
               </p>
 
-              {(hasAgentReferral || hasArtistReferral) && (
+              {!isCyberWeek && (hasAgentReferral || hasArtistReferral) && (
                 <div
                   style={{
                     marginTop: 18,
@@ -408,8 +423,11 @@ export default function RegisterPage() {
                 </p>
 
                 <p style={{ marginBottom: 0 }}>
-                  <strong>They save $20</strong> on their setup fee when they
-                  use your link.
+                  {isCyberWeek ? (
+                    <>Your referrals also get the <strong>$50 Cyber Week price</strong> while the offer is active. Referral discounts do not stack.</>
+                  ) : (
+                    <><strong>They save $20</strong> on their setup fee when they use your link.</>
+                  )}
                 </p>
               </div>
 
@@ -424,11 +442,11 @@ export default function RegisterPage() {
                   className="btn"
                   type="button"
                   onClick={submitRegistration}
-                  disabled={loading}
+                  disabled={loading || !pricingReady}
                 >
                   {loading
                     ? "Preparing Secure Checkout..."
-                    : `Continue to Secure Checkout - $${setupFee}`}
+                    : !pricingReady ? "Checking Current Price..." : `Continue to Secure Checkout - $${setupFee}`}
                 </button>
               ) : (
                 <p style={{ marginTop: 14, opacity: 0.75, fontSize: 13 }}>

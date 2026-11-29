@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { upcomingGigOccurrences, easternDateKey } from "../lib/gigSchedule";
+import { CYBER_WEEK_OFFER } from "../lib/registrationPricing";
+import { useRegistrationPricing } from "../lib/useRegistrationPricing";
 
 type Artist = {
   artist_slug: string;
@@ -118,6 +120,7 @@ function todayGigDetails(
  ***************************************************************/
 
 export default function Home() {
+  const { isCyberWeek } = useRegistrationPricing();
 
   const [query, setQuery] =
     useState("");
@@ -674,6 +677,15 @@ export default function Home() {
                 For Artists
               </h2>
 
+              {isCyberWeek && (
+                <div className="cyberWeekOffer">
+                  <p className="cyberWeekLabel">CYBER WEEK REGISTRATION SALE</p>
+                  <p className="cyberWeekPrice"><s>$99</s> <strong>$50</strong> one-time artist setup</p>
+                  <p>New artists: get your personalized artist page, live request dashboard and QR marketing kit for $50.</p>
+                  <p>{CYBER_WEEK_OFFER.deadlineLabel}</p>
+                  <Link className="btn" href="/register">Register for $50</Link>
+                </div>
+              )}
 
               <div className="event-card">
 
@@ -769,7 +781,7 @@ export default function Home() {
                   className="btn"
                   href="/register"
                 >
-                  Apply for Artist Setup
+                  {isCyberWeek ? "Register for $50" : "Apply for Artist Setup"}
                 </Link>
 
               </div>
