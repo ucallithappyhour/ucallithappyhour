@@ -1,5 +1,6 @@
 import './globals.css';
 import PwaInstaller from './pwa-installer';
+import SiteFooter from './_components/site-footer';
 
 export const viewport = {
   themeColor: "#111111",
@@ -14,6 +15,9 @@ export const metadata = {
   title: "U Call It Happy Hour",
   description: "Request tonight's songs. Influence tomorrow's setlist.",
   applicationName: "U Call It Happy Hour",
+  verification: {
+    google: "B1cBmZFBw2ojqpm3y_4mt6ZzdhmVdfJfmekkfWepqgQ",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent" as const,
@@ -56,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
 
         {children}
+        <SiteFooter />
         <PwaInstaller />
       </body>
     </html>
