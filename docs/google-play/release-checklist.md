@@ -1,0 +1,52 @@
+# Android release checklist
+
+## Work prepared in this change
+
+- Android project using the existing web application and brand assets.
+- Debug installation package and unsigned release-bundle build configuration.
+- Target API 36, HTTPS-only native network policy, and Custom Tab fallback.
+- Signing configuration that reads private material from environment variables.
+- Website Digital Asset Links endpoint, which grants no ownership until actual certificate fingerprints are configured.
+- Play Store copy, icon, feature graphic, data inventory, and test plan.
+
+## Account and publication gates
+
+- [ ] Google approves an accepted organization registration document and the representative's identity.
+- [ ] Review the organization's current legal name/address against the document, D&B record, and payments profile.
+- [ ] Declare trader status; verify the organization website through Search Console; verify phone numbers after Google's prerequisites are satisfied.
+- [ ] Create the Play application with package `com.ucallithappyhour.app` once account verification enables that action.
+- [ ] Create and privately back up the owner-controlled upload keystore; enable Play App Signing.
+- [ ] Add the actual Play app signing certificate SHA-256 fingerprint to `android/app-link-config.json` and deploy the website endpoint.
+- [ ] Build a signed release AAB, upload it to a test track, and test that Play-installed build.
+
+## Payments, privacy, and app content
+
+- [ ] Resolve artist onboarding payments. Current `/register` links to Stripe for access to the artist service. TWA packaging does not exempt that flow from Play's Payments policy. Review a Play Billing integration or an applicable approved alternative-billing/external-offers program for the chosen distribution regions before release.
+- [ ] Review direct performer tips separately from artist-service fees. Peer-to-peer payments and physical live services have different treatment; the app must not misdescribe a digital-service fee as a tip.
+- [ ] Publish an accurate privacy policy covering the website and Android app. This change does not silently create a business privacy policy or make unverified deletion/retention promises.
+- [ ] Provide a working account-and-associated-data deletion request path in the app and on a public web page, and establish the actual deletion process.
+- [ ] Complete Data safety with verified collection, sharing, purpose, retention, and deletion answers. The existing website's analytics and account collection still count inside a TWA.
+- [ ] Provide any review access needed for artist-only functionality, without placing production credentials in the repository.
+- [ ] Complete content rating, target audience, countries, ads, and other relevant Play declarations.
+- [ ] Upload real Android phone screenshots and reviewed listing assets.
+
+## Device test plan
+
+Use a dedicated test artist and test gig. Do not send requests to a live performer's queue or run a real payment for testing.
+
+1. Install the debug APK on an Android phone with a supported, up-to-date browser. Confirm app name, icon, launch, back navigation, and normal Custom Tab fallback while links are unverified.
+2. After release signing and asset-link deployment, install through Play's test track and confirm the verified full-screen launch.
+3. Open a `https://www.ucallithappyhour.com/<test-artist>` link from a QR/browser and check that the correct profile opens.
+4. Check song search, selecting an upcoming gig, request dialog validation, and optional dedication text. Submit only to a designated test gig and clean up test data through the normal application workflow.
+5. Confirm external artist/tip sites open with appropriate browser controls, then return successfully. Do not execute a real payment.
+6. Confirm artist login and sign-out work; no password is stored by the native wrapper.
+7. Disconnect the network and verify the offline page, then reconnect and retry. The service worker deliberately does not queue financial transactions or song-request POSTs.
+8. Check Android 7/API 24 or the oldest supported device available, Android 16/API 36, small and large screens, portrait/landscape, keyboard display, and screen-reader labels.
+
+## Official references
+
+- Target API: https://support.google.com/googleplay/android-developer/answer/11926878
+- TWA and certificate linking: https://developer.android.com/develop/ui/views/layout/webapps/guide-trusted-web-activities-version2
+- Payments: https://support.google.com/googleplay/android-developer/answer/9858738
+- Account deletion: https://support.google.com/googleplay/android-developer/answer/13327111
+- Store assets: https://support.google.com/googleplay/android-developer/answer/9866151
