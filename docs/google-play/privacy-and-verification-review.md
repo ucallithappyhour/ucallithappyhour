@@ -34,7 +34,9 @@ Completed publication and verification:
 3. Complete the Google Search Console verification for the business Gmail account, then return to Google Play's website verification task.
 4. Keep the verification tag in place after success. This remains an ongoing requirement.
 
-The organization registration document, trader declaration, phone verification prerequisites, Play App Signing, payment-policy work, and remaining Android testing remain separate release requirements. The owner has installed the test APK and reported smooth operation; signed Play-track and broader device testing remain open.
+The account-level trader declaration was saved on November 29, 2026 after approval of the public-profile consent and local-law self-certification. Each future app still requires its app-level trader confirmation and Terms of Service link where applicable.
+
+The organization registration document, phone verification prerequisites, Play App Signing, payment-policy work, and remaining Android testing remain separate release requirements. The owner has installed the test APK and reported smooth operation; signed Play-track and broader device testing remain open.
 
 Official references:
 

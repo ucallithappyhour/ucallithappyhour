@@ -15,7 +15,8 @@
 - [ ] Google approves an accepted organization registration document and the representative's identity.
 - [ ] Review the organization's current legal name/address against the document, D&B record, and payments profile.
 - [x] Verify the organization website through Search Console and Google Play Console (November 29, 2026).
-- [ ] Declare trader status and verify phone numbers after Google's prerequisites are satisfied.
+- [x] Declare the account as a trader and save the approved public-profile consent and local-law self-certification (November 29, 2026). Each future app still needs its app-level confirmation and Terms of Service link where applicable.
+- [ ] Verify phone numbers after Google's organization/identity prerequisites are satisfied.
 - [ ] Create the Play application with package `com.ucallithappyhour.app` once account verification enables that action.
 - [ ] Create and privately back up the owner-controlled upload keystore; enable Play App Signing.
 - [ ] Add the actual Play app signing certificate SHA-256 fingerprint to `android/app-link-config.json` and deploy the website endpoint.
