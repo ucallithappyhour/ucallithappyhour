@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { setupPayment, tipUrl } from "../../lib/tipMethods";
 
 const ADMIN_EMAIL = "u.call.it.happy.hour@gmail.com";
 
@@ -134,6 +135,15 @@ export default function AccountPage() {
   const [newPaymentMethod, setNewPaymentMethod] =
     useState<NewPaymentMethod>(emptyPaymentMethod);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const currentArtist = useRef("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [profileSlug, setProfileSlug] = useState("");
+  const [paymentsSlug, setPaymentsSlug] = useState("");
+  const paymentReady = !!selectedArtist && profileSlug === selectedArtist && paymentsSlug === selectedArtist;
+  const initialMethod = setupPayment(profile, paymentMethods);
+  const displayedMethods = initialMethod
+    ? [{ ...initialMethod, id: null }, ...paymentMethods]
+    : paymentMethods;
 
   const [message, setMessage] = useState("");
 
@@ -286,6 +296,7 @@ export default function AccountPage() {
       .eq("artist_slug", selectedArtist)
       .maybeSingle();
 
+    if (currentArtist.current !== selectedArtist) return;
     if (error) {
       setMessage("Could not load artist profile yet.");
       return;
@@ -296,6 +307,7 @@ export default function AccountPage() {
       return;
     }
 
+    setProfileSlug(selectedArtist);
     setProfile({
       artist_name: data.artist_name || "",
       bio: data.bio || "",
@@ -320,27 +332,32 @@ async function loadPaymentMethods() {
     .from("artist_payment_methods")
     .select("*")
     .eq("artist_slug", selectedArtist)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .order("id");
 
+  if (currentArtist.current !== selectedArtist) return;
   if (error) {
     setMessage(`Could not load payment methods: ${error.message}`);
     return;
   }
 
   setPaymentMethods(data || []);
+  setPaymentsSlug(selectedArtist);
 }
 
 async function addPaymentMethod() {
-  if (!selectedArtist) return;
-
-  if (
-    !newPaymentMethod.payment_type ||
-    !newPaymentMethod.payment_link.trim()
-  ) {
-    setMessage("Choose a payment type and enter a payment link.");
+  if (!paymentReady || paymentBusy) return;
+  const url = tipUrl(newPaymentMethod.payment_type, newPaymentMethod.payment_link);
+  if (!url) {
+    setMessage("Enter a valid payment link for the selected service.");
+    return;
+  }
+  if (displayedMethods.some(method => tipUrl(method.payment_type, method.payment_link) === url)) {
+    setMessage("That payment link is already saved.");
     return;
   }
 
+  setPaymentBusy(true);
   setMessage("Saving payment method...");
 
   const { error } = await supabase
@@ -348,15 +365,17 @@ async function addPaymentMethod() {
     .insert({
       artist_slug: selectedArtist,
       payment_type: newPaymentMethod.payment_type,
-      payment_link: newPaymentMethod.payment_link.trim(),
+      payment_link: url,
       button_text:
         newPaymentMethod.button_text.trim() ||
         newPaymentMethod.payment_type,
-      sort_order: paymentMethods.length + 1,
+      sort_order: Math.max(0, ...paymentMethods.map(method => method.sort_order)) + 1,
       is_active: true
     });
 
+  if (currentArtist.current !== selectedArtist) return;
   if (error) {
+    setPaymentBusy(false);
     setMessage(`Could not save payment method: ${error.message}`);
     return;
   }
@@ -364,23 +383,41 @@ async function addPaymentMethod() {
   setNewPaymentMethod(emptyPaymentMethod);
   setShowPaymentForm(false);
   setMessage("Payment method added.");
-  loadPaymentMethods();
+  await loadPaymentMethods();
+  setPaymentBusy(false);
 }
 
-async function deletePaymentMethod(id: number) {
-  const { error } = await supabase
-    .from("artist_payment_methods")
-    .delete()
-    .eq("id", id);
-
-  if (error) {
-    setMessage(`Could not remove payment method: ${error.message}`);
-    return;
+async function deletePaymentMethod(id: number | null) {
+  if (!paymentReady || paymentBusy) return;
+  setPaymentBusy(true);
+  try {
+    // A removed provider must not reappear via its old setup link.
+    const remaining = paymentMethods.filter(method => method.id !== id);
+    if (id === null || (!initialMethod && setupPayment(profile, remaining))) {
+      const { error } = await supabase.from("artists")
+        .update({ tip_type: "", tip_link: "" })
+        .eq("artist_slug", selectedArtist).eq("tip_link", profile.tip_link)
+        .select("artist_slug").single();
+      if (error) throw error;
+      if (currentArtist.current === selectedArtist) {
+        setProfile(prev => ({ ...prev, tip_type: "", tip_link: "" }));
+      }
+    }
+    if (id !== null) {
+      const { error } = await supabase.from("artist_payment_methods")
+        .delete().eq("artist_slug", selectedArtist).eq("id", id);
+      if (error) throw error;
+    }
+    if (currentArtist.current !== selectedArtist) return;
+    setMessage("Payment method removed.");
+    await loadPaymentMethods();
+  } catch {
+    setMessage("Could not remove the payment method. Refresh and try again.");
+  } finally {
+    if (currentArtist.current === selectedArtist) setPaymentBusy(false);
   }
-
-  setMessage("Payment method removed.");
-  loadPaymentMethods();
 }
+
   async function loadGigs() {
     if (!selectedArtist) return;
 
@@ -403,10 +440,12 @@ async function deletePaymentMethod(id: number) {
 
     setMessage("Saving...");
 
+    // Tip destinations are managed separately in Tip Options.
+    const { tip_link, tip_type, ...profileFields } = profile;
     const { error } = await supabase.from("artists").upsert(
       {
         artist_slug: selectedArtist,
-        ...profile,
+        ...profileFields,
         updated_at: new Date().toISOString()
       },
       { onConflict: "artist_slug" }
@@ -679,6 +718,12 @@ async function deletePaymentMethod(id: number) {
   }, [user]);
 
   useEffect(() => {
+  currentArtist.current = selectedArtist;
+  setProfileSlug("");
+  setPaymentsSlug("");
+  setShowPaymentForm(false);
+  setNewPaymentMethod(emptyPaymentMethod);
+  setPaymentBusy(false);
   if (selectedArtist) {
     loadProfile();
     loadGigs();
@@ -840,7 +885,7 @@ const visibleGigs = gigs
             <p className="tagline">
               {isAdmin
                 ? "Manage artists, profiles, gigs, tip links, and social links."
-                : "Manage your profile, gigs, tip link, and social links."}
+                : "Manage your profile, gigs, tip links, and social links."}
             </p>
 
             <div className="actions">
@@ -983,23 +1028,25 @@ const visibleGigs = gigs
         marginBottom: 16
       }}
     >
-      Add one or more payment methods for fans to choose from.
+      One method opens directly. Add another to let fans choose how to tip.
     </p>
 
-    {paymentMethods.length === 0 ? (
+    {!paymentReady ? (
+  <p className="empty">Loading payment methods…</p>
+) : displayedMethods.length === 0 ? (
   <p className="empty">No payment methods added yet.</p>
 ) : (
   <div style={{ display: "grid", gap: 12, marginBottom: 18 }}>
-    {paymentMethods.map((method) => (
+    {displayedMethods.map((method) => (
       <div
-        key={method.id}
+        key={method.id ?? "setup"}
         style={{
           padding: 12,
           border: "1px solid rgba(255,255,255,0.15)",
           borderRadius: 10
         }}
       >
-        <strong>{method.payment_type}</strong>
+        <strong>{method.payment_type}{!method.is_active ? " (inactive)" : ""}</strong>
 
         <p
           style={{
@@ -1016,6 +1063,7 @@ const visibleGigs = gigs
         <button
           className="smallbtn"
           type="button"
+          disabled={paymentBusy}
           onClick={() => deletePaymentMethod(method.id)}
         >
           Remove
@@ -1056,6 +1104,10 @@ const visibleGigs = gigs
 
     <input
       value={newPaymentMethod.payment_link}
+      placeholder={newPaymentMethod.payment_type === "Venmo" ? "@username or Venmo link"
+        : newPaymentMethod.payment_type === "Cash App" ? "$cashtag or Cash App link"
+        : newPaymentMethod.payment_type === "PayPal" ? "PayPal.Me link or username"
+        : "https://…"}
       onChange={(e) =>
         setNewPaymentMethod({
           ...newPaymentMethod,
@@ -1079,6 +1131,7 @@ const visibleGigs = gigs
     <button
       className="btn"
       type="button"
+      disabled={paymentBusy}
       onClick={addPaymentMethod}
     >
       Save Payment Method
@@ -1098,7 +1151,7 @@ const visibleGigs = gigs
   </div>
 )}
 
-{!showPaymentForm && (
+{paymentReady && !showPaymentForm && (
   <button
     className="btn secondary"
     type="button"

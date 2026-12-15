@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import TipButton, { useTipMethods } from "../_components/tip-button";
 import { supabase } from "../../lib/supabase";
 import { trackAnalyticsEvent } from "../../lib/analytics";
 import { upcomingGigOccurrences } from "../../lib/gigSchedule";
@@ -12,8 +13,6 @@ type ArtistProfile = {
   artist_name: string | null;
   bio: string | null;
   genres: string | null;
-  tip_type: string | null;
-  tip_link: string | null;
   website: string | null;
   facebook: string | null;
   instagram: string | null;
@@ -50,6 +49,7 @@ function normalizeExternalUrl(url: string | null) {
 export default function DynamicArtistPage() {
   const params = useParams();
   const artistSlug = String(params.artistSlug || "");
+  const methods = useTipMethods(artistSlug);
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [gigs, setGigs] = useState<Gig[]>([]);
@@ -59,7 +59,7 @@ export default function DynamicArtistPage() {
   async function loadArtist() {
     const { data, error } = await supabase
       .from("artists")
-      .select("*")
+      .select("artist_slug, artist_name, bio, genres, website, facebook, instagram, youtube, logo_url")
       .eq("artist_slug", artistSlug)
       .maybeSingle();
 
@@ -162,7 +162,6 @@ export default function DynamicArtistPage() {
 
   const artistName = artist.artist_name || "Artist";
   const logo = artist.logo_url || "";
-  const tipUrl = normalizeExternalUrl(artist.tip_link);
   const websiteUrl = normalizeExternalUrl(artist.website);
   const facebookUrl = normalizeExternalUrl(artist.facebook);
   const instagramUrl = normalizeExternalUrl(artist.instagram);
@@ -171,9 +170,7 @@ export default function DynamicArtistPage() {
   const upcomingOccurrences = upcomingGigOccurrences(gigs, now);
   const nextOccurrence = upcomingOccurrences[0] || null;
 
-  function openTipLink() {
-    if (!tipUrl) return;
-
+  function trackTip() {
     trackAnalyticsEvent({
       artist_slug: artistSlug,
       event_type: "tip_link_click",
@@ -181,8 +178,6 @@ export default function DynamicArtistPage() {
       occurrence_date:
         nextOccurrence?.occurrenceDate || null
     });
-
-    window.open(tipUrl, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -285,28 +280,17 @@ export default function DynamicArtistPage() {
             </div>
           </div>
 
-          {tipUrl && (
-  <div className="section">
-    <p>
-      <strong>Enjoying the music?</strong>
-    </p>
-
-    <span className="details">
-      Tip {artistName} directly on {artist.tip_type || "their tip link"}.
-    </span>
-
-    <br />
-    <br />
-
-    <button
-      className="btn secondary"
-      type="button"
-      onClick={openTipLink}
-    >
-      Tip {artistName}
-    </button>
-  </div>
-)}
+          {methods.length > 0 && (
+            <div className="section">
+              <p><strong>Enjoying the music?</strong></p>
+              <div className="details">
+                {methods.length === 1 && methods[0].provider !== "Other"
+                  ? `Tip ${artistName} directly on ${methods[0].provider}.`
+                  : `Send a tip directly to ${artistName}.`}
+              </div>
+              <TipButton methods={methods} label={`Tip ${artistName}`} onTip={trackTip} />
+            </div>
+          )}
 
 <div className="section">
   <h2>About the Artist</h2>

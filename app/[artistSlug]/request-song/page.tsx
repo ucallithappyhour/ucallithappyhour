@@ -2,6 +2,7 @@
 
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import TipButton, { useTipMethods } from "../../_components/tip-button";
 import { supabase } from "../../../lib/supabase";
 import { trackAnalyticsEvent } from "../../../lib/analytics";
 
@@ -13,8 +14,6 @@ type Song = {
 type Artist = {
   artist_slug: string;
   artist_name: string | null;
-  tip_type: string | null;
-  tip_link: string | null;
 };
 
 export default function DynamicRequestSongPage() {
@@ -22,6 +21,7 @@ export default function DynamicRequestSongPage() {
   const searchParams = useSearchParams();
 
   const artistSlug = String(params.artistSlug || "");
+  const methods = useTipMethods(artistSlug);
   const requestTypeFromUrl = searchParams.get("type");
   const gigIdFromUrl = searchParams.get("gig");
   const occurrenceDateFromUrl = searchParams.get("occurrence");
@@ -64,7 +64,7 @@ const [audienceSaved, setAudienceSaved] = useState(false);
 
       const { data: artistData } = await supabase
         .from("artists")
-        .select("artist_slug, artist_name, tip_type, tip_link")
+        .select("artist_slug, artist_name")
         .eq("artist_slug", artistSlug)
         .single();
 
@@ -224,17 +224,13 @@ function openFutureSuggestion() {
   }
 }
 
-  function openTipLink() {
-    if (!artist?.tip_link) return;
-
+  function trackTip() {
     trackAnalyticsEvent({
       artist_slug: resolvedArtistSlug,
       event_type: "tip_link_click",
       gig_id: gigIdFromUrl ? Number(gigIdFromUrl) : null,
       occurrence_date: occurrenceDateFromUrl || null
     });
-
-    window.open(artist.tip_link, "_blank", "noopener,noreferrer");
   }
 
 async function saveAudienceEmail() {
@@ -292,12 +288,12 @@ if (!visitorId) {
     }
   }
 
-  if (normalizedTitle.includes("browneyedgirl")) {
+  if (artistSlug === "brian-quinn" && normalizedTitle.includes("browneyedgirl")) {
     setPremiumSongMode("browneyedgirl");
     return;
   }
 
-  if (normalizedTitle.includes("wagonwheel")) {
+  if (artistSlug === "brian-quinn" && normalizedTitle.includes("wagonwheel")) {
     setPremiumSongMode("wagonwheel");
     return;
   }
@@ -563,6 +559,8 @@ setSuccessMode(mode);
             style={{
               width: "100%",
               maxWidth: 520,
+              maxHeight: "100%",
+              overflowY: "auto",
               background: "#181818",
               color: "#fff",
               padding: 24,
@@ -593,23 +591,7 @@ setSuccessMode(mode);
                   <strong>$1,000</strong>.
                 </p>
 
-                <button
-                  onClick={openTipLink}
-                  style={{
-                    width: "100%",
-                    padding: "15px 18px",
-                    fontSize: 18,
-                    borderRadius: 10,
-                    border: 0,
-                    background: "#ffd84d",
-                    color: "#000",
-                    cursor: "pointer",
-                    fontWeight: "bold",
-                    marginBottom: 12
-                  }}
-                >
-                  💸 Pay Brian $1,000
-                </button>
+                <TipButton methods={methods} label="💸 Pay Brian $1,000" onTip={trackTip} inRequest />
 
                 <button
                   onClick={resetToCatalog}
@@ -647,23 +629,7 @@ setSuccessMode(mode);
   Current rate: <strong>$500</strong>.
 </p>
 
-<button
-      onClick={openTipLink}
-      style={{
-        width: "100%",
-        padding: "15px 18px",
-        fontSize: 18,
-        borderRadius: 10,
-        border: 0,
-        background: "#ffd84d",
-        color: "#000",
-        cursor: "pointer",
-        fontWeight: "bold",
-        marginBottom: 12
-      }}
-    >
-      💸 Pay Brian $500
-    </button>
+    <TipButton methods={methods} label="💸 Pay Brian $500" onTip={trackTip} inRequest />
 
     <button
       onClick={resetToCatalog}
@@ -735,7 +701,7 @@ setSuccessMode(mode);
   </>
 )}
 
-                {artist?.tip_link && (
+                {methods.length > 0 && (
                   <>
                     <p style={{ fontSize: 17, lineHeight: 1.5 }}>
                       {successMode === "tonight"
@@ -743,23 +709,7 @@ setSuccessMode(mode);
                         : `Love what ${artistName} does?`}
                     </p>
 
-                    <button
-                      onClick={openTipLink}
-                      style={{
-                        width: "100%",
-                        padding: "15px 18px",
-                        fontSize: 18,
-                        borderRadius: 10,
-                        border: 0,
-                        background: "#ffd84d",
-                        color: "#000",
-                        cursor: "pointer",
-                        fontWeight: "bold",
-                        marginBottom: 12
-                      }}
-                    >
-                      💵 Tip {artistName}
-                    </button>
+                    <TipButton methods={methods} label={`💵 Tip ${artistName}`} onTip={trackTip} inRequest />
                   </>
                 )}
 

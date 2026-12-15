@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { tipUrl } from "../../../lib/tipMethods";
 
 type Artist = {
   artist_slug: string;
@@ -55,6 +56,11 @@ export default function ArtistSetupPage() {
 
   async function saveSetup() {
     if (!artist || !token) return;
+    const paymentLink = tipUrl(artist.tip_type, artist.tip_link);
+    if (artist.tip_link?.trim() && (!artist.tip_type || !paymentLink)) {
+      setMessage("Choose a tip method and enter its payment link or handle.");
+      return;
+    }
 
     setSaving(true);
     setMessage("");
@@ -66,7 +72,7 @@ export default function ArtistSetupPage() {
         bio: artist.bio,
         genres: artist.genres,
         tip_type: artist.tip_type,
-        tip_link: artist.tip_link,
+        tip_link: paymentLink,
         website: artist.website,
         facebook: artist.facebook,
         instagram: artist.instagram,
@@ -151,7 +157,10 @@ export default function ArtistSetupPage() {
                 placeholder="Acoustic Rock, Country, 90s, Originals..."
               />
 
-              <label>Tip Type</label>
+              <label>First tip method (optional)</label>
+              <p className="details">
+                After creating your login, add more methods in Account → Tip Options.
+              </p>
               <select
                 value={artist.tip_type || ""}
                 onChange={(e) =>
@@ -162,6 +171,7 @@ export default function ArtistSetupPage() {
                 <option value="Venmo">Venmo</option>
                 <option value="Cash App">Cash App</option>
                 <option value="PayPal">PayPal</option>
+                <option value="Zelle">Zelle</option>
                 <option value="Other">Other</option>
               </select>
 
