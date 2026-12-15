@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import TipButton, { useTipMethods } from "../../_components/tip-button";
@@ -378,8 +379,38 @@ setSuccessMode(mode);
       }}
     >
       <div style={{ width: "100%", maxWidth: 760, margin: "0 auto" }}>
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 1,
+            background: "#000",
+            padding: "max(8px, env(safe-area-inset-top)) 0 8px"
+          }}
+        >
+          <Link
+            href={`/${encodeURIComponent(resolvedArtistSlug)}`}
+            replace
+            className="smallbtn"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              minHeight: 44,
+              maxWidth: "100%",
+              padding: "10px 16px",
+              textDecoration: "none",
+              overflowWrap: "anywhere"
+            }}
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to {artistName}</span>
+          </Link>
+        </div>
+
         <h1
           style={{
+            marginTop: 12,
             fontSize: "clamp(30px, 7vw, 56px)",
             lineHeight: 1,
             marginBottom: 12,
