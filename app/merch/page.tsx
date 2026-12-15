@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 const products = ["T-shirt", "Crewneck sweatshirt", "Baseball cap"];
-const prices = [30, 50, 25];
+const prices = [20, 30, 20];
 const contact = "u.call.it.happy.hour@gmail.com";
 export default function Merch() {
   const [artist, setArtist] = useState(false);
