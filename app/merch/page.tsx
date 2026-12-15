@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 const products = ["T-shirt", "Crewneck sweatshirt", "Baseball cap"];
+const prices = [30, 50, 25];
 const contact = "u.call.it.happy.hour@gmail.com";
 export default function Merch() {
   const [artist, setArtist] = useState(false);
@@ -12,17 +13,18 @@ export default function Merch() {
   const [size, setSize] = useState("");
   const [qty, setQty] = useState("1");
   const [notice, setNotice] = useState("");
+  const subtotal = prices[selected] * Number(qty || "1");
   const item = products[selected];
   const line = (artist ? "Artist" : "Fan") + " · " + item;
   const message = [
     "Hi U Call It Happy Hour!",
     "",
-    "Could you send me pricing and availability for the following merch?",
+    "Could you confirm availability and shipping for the following merch?",
     "",
-    line,
+    line + " · $" + prices[selected] + " each",
     artist ? "Stage name: " + (name.trim() || "To be decided") : "",
     selected !== 2 && size ? "Preferred size: " + size : "",
-    "Quantity: " + (qty || "1"),
+    "Quantity: " + (qty || "1") + " · Subtotal: $" + subtotal,
     "",
     "Thanks!",
   ]
@@ -103,7 +105,7 @@ export default function Merch() {
       <p>
         {artist
           ? "Preview your stage name under the U Call It logo."
-          : "Pick your favorite U Call It Happy Hour design to ask about pricing."}
+          : "Pick your favorite U Call It Happy Hour design to ask about availability."}
       </p>
       {artist && (
         <label>
@@ -149,7 +151,7 @@ export default function Merch() {
                 )}
               </span>
               <span className="caption">
-                {product}
+                <span>{product}<strong style={{display:"block",color:"#ffcf56",marginTop:5}}>${prices[i]}</strong></span>
                 <i aria-hidden="true">{selected === i ? "✓" : ""}</i>
               </span>
             </button>
@@ -158,11 +160,12 @@ export default function Merch() {
       </div>
       <section className="ask">
         <small>PRICE &amp; AVAILABILITY</small>
-        <h2 aria-live="polite">{line}</h2>
+        <h2 aria-live="polite">{line} · ${prices[selected]} each</h2>
         <p>
-          These designs are previews. Ask us about sizes, pricing and shipping
+          These designs are previews. Ask us about sizes, availability and shipping
           before placing an order.
         </p>
+        <p aria-live="polite">Subtotal <strong>${subtotal}</strong> before shipping and any applicable tax.</p>
         <div className="opts">
           {selected !== 2 && (
             <label>
