@@ -663,6 +663,12 @@ export default function Home() {
             </div>
 
 
+            <section className="section" style={{textAlign:"center",padding:"24px 16px"}}>
+              <h2 style={{color:"#ffd84d",margin:"0 0 10px"}}>Merch for fans &amp; artists</h2>
+              <p style={{marginBottom:20}}>Preview T-shirts, crewneck sweatshirts and hats with our logo or your stage name.</p>
+              <Link className="btn" href="/merch">Explore merch →</Link>
+            </section>
+
             {/***************************************************
              * FOR ARTISTS
              ***************************************************/}
