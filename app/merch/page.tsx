@@ -44,7 +44,7 @@ function MerchTable() {
   const [choice, setChoice] = useState<string | null>(null);
   const [customName, setCustomName] = useState<string | null>(null);
   const [selected, select] = useState(0);
-  const [side, setSide] = useState<"front" | "back">("front");
+  const [side, setSide] = useState<"front" | "back">(params.get("view") === "back" ? "back" : "front");
   const [fanPrint, setFanPrint] = useState<Design>("29A");
   const [artistPrint, setArtistPrint] = useState<Design>("29");
   const [size, setSize] = useState("");
@@ -145,11 +145,9 @@ function MerchTable() {
           <h1>Merch <em>table</em></h1>
         </div>
         <nav aria-label="Merch collection">
-          <Link href="/merch" scroll={false} aria-current={!artist ? "page" : undefined}
-            onClick={() => { setSide("back"); if (cap) select(0); setNotice(""); }}>For fans</Link>
-          <Link href={"/merch?collection=artist" + (requestedSlug ? "&artist=" + encodeURIComponent(requestedSlug) : "")}
-            scroll={false} aria-current={artist ? "page" : undefined}
-            onClick={() => { setSide("back"); if (cap) select(0); setNotice(""); }}>For artists</Link>
+          <a href="/merch?collection=fan&view=back" aria-current={!artist ? "page" : undefined}>For fans</a>
+          <a href={"/merch?collection=artist&view=back" + (requestedSlug ? "&artist=" + encodeURIComponent(requestedSlug) : "")}
+            aria-current={artist ? "page" : undefined}>For artists</a>
         </nav>
       </header>
       <div className="shopGrid">
