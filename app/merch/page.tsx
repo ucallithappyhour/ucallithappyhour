@@ -88,13 +88,15 @@ function MerchTable() {
   const page = profile ? site + encodeURIComponent(profile.artist_slug) : "";
   const qrUrl = page ? page + "?qr=1" : "";
   const line = (artist ? "Artist" : "Fan") + " · " + item.label;
-  const subtotal = item.price * Number(qty || 1);
+  const sizeSurcharge = ["2XL", "3XL", "4XL", "5XL"].includes(size) ? 3 : 0;
+  const unitPrice = item.price + (cap ? 0 : sizeSurcharge);
+  const subtotal = unitPrice * Number(qty || 1);
   const previewTitle = cap ? title(design) : front ? pickColor + " distressed pick · Front left chest" : title(design) + " · Back";
   const message = [
     "Hi U Call It Happy Hour!",
     "Could you confirm availability and shipping for this item?",
     [
-      line + " · $" + item.price + " each",
+      line + " · $" + unitPrice + " each",
       cap ? "Design: " + title(design) : "Front: " + pickColor + " distressed guitar pick · left chest",
       !cap && "Back: " + title(design),
       artist && "Stage name: " + (name.trim() || "Please confirm with me"),
@@ -187,7 +189,7 @@ function MerchTable() {
             {products.map((product, i) => (
               <button key={product.label} aria-pressed={selected === i}
                 onClick={() => { select(i); setNotice(""); }}>
-                <span>{product.label}</span><strong>{"$" + product.price}</strong>
+                <span>{product.label}</span><strong>{"$" + (product.price + (i === 2 ? 0 : sizeSurcharge))}</strong>
               </button>
             ))}
           </div>
@@ -244,7 +246,7 @@ function MerchTable() {
               {!cap && <label>Preferred size
                 <select value={size} onChange={e => setSize(e.target.value)}>
                   <option value="">Ask about sizes</option>
-                  {["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"].map(s => <option key={s}>{s}</option>)}
+                  {["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"].map(s => <option key={s} value={s}>{s}{["2XL", "3XL", "4XL", "5XL"].includes(s) ? " (+$3)" : ""}</option>)}
                 </select>
               </label>}
               <label>Quantity
