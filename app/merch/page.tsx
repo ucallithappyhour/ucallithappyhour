@@ -1,229 +1,264 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { ArtistPrint, artRoot } from "./print";
+import "./merch.css";
 
-const products = ["T-shirt", "Crewneck sweatshirt", "Baseball cap"];
-const prices = [20, 30, 20];
+const products = [
+  { label: "T-shirt", price: 20 },
+  { label: "Crewneck sweatshirt", price: 30 },
+  { label: "Baseball cap", price: 20 },
+];
+const designs = {
+  "29A": "Gold guitars",
+  "03A": "Silver roses",
+  "25A": "Gold roses",
+  "59": "Silver guitars",
+  "29": "Gold wings",
+  "03": "Silver wings",
+  classic: "Classic logo",
+};
+type Design = keyof typeof designs;
+type Profile = { artist_slug: string; artist_name: string | null };
+const fans: Design[] = ["29A", "03A", "25A", "59", "classic"];
+const artists: Design[] = ["29", "03", "classic"];
 const contact = "u.call.it.happy.hour@gmail.com";
+const site = "https://www.ucallithappyhour.com/";
+const title = (id: Design) => (id === "classic" ? "" : "#" + id + " · ") + designs[id];
+
 export default function Merch() {
-  const [artist, setArtist] = useState(false);
-  const [name, setName] = useState("");
+  return (
+    <Suspense fallback={<main className="ucMerch">Loading merch…</main>}>
+      <MerchTable />
+    </Suspense>
+  );
+}
+
+function MerchTable() {
+  const params = useSearchParams();
+  const artist = params.get("collection") === "artist";
+  const requestedSlug = params.get("artist") || "";
+  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [customName, setCustomName] = useState<string | null>(null);
   const [selected, select] = useState(0);
+  const [fanPrint, setFanPrint] = useState<Design>("29A");
+  const [artistPrint, setArtistPrint] = useState<Design>("29");
   const [size, setSize] = useState("");
   const [qty, setQty] = useState("1");
   const [notice, setNotice] = useState("");
-  const subtotal = prices[selected] * Number(qty || "1");
+  const zoom = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    setChoice(null);
+    setCustomName(null);
+  }, [requestedSlug]);
+
+  useEffect(() => {
+    if (!artist || profiles !== null) return;
+    let live = true;
+    async function loadProfiles() {
+      try {
+        // Only the public artist names and slugs shown on the home page.
+        const { supabase } = await import("../../lib/supabase");
+        const { data, error } = await supabase.from("artists")
+          .select("artist_slug, artist_name").eq("is_active", true).order("artist_name");
+        if (error) throw error;
+        if (live) setProfiles((data || []).filter(p => p.artist_slug && p.artist_slug.length <= 120));
+      } catch {
+        if (live) setProfiles([]);
+      }
+    }
+    loadProfiles();
+    return () => { live = false; };
+  }, [artist, profiles]);
+
+  const profile = profiles?.find(p => p.artist_slug === (choice ?? requestedSlug));
+  const name = artist ? (customName ?? profile?.artist_name ?? profile?.artist_slug ?? "") : "";
+  const cap = selected === 2;
   const item = products[selected];
-  const line = (artist ? "Artist" : "Fan") + " · " + item;
+  const design = cap ? "classic" : artist ? artistPrint : fanPrint;
+  const personal = artist && design !== "classic";
+  // Only generate personal codes from verified slugs, never an editable name.
+  const page = profile ? site + encodeURIComponent(profile.artist_slug) : "";
+  const qrUrl = page ? page + "?qr=1" : "";
+  const line = (artist ? "Artist" : "Fan") + " · " + item.label;
+  const subtotal = item.price * Number(qty || 1);
   const message = [
     "Hi U Call It Happy Hour!",
-    "",
-    "Could you confirm availability and shipping for the following merch?",
-    "",
-    line + " · $" + prices[selected] + " each",
-    artist ? "Stage name: " + (name.trim() || "To be decided") : "",
-    selected !== 2 && size ? "Preferred size: " + size : "",
-    "Quantity: " + (qty || "1") + " · Subtotal: $" + subtotal,
-    "",
+    "Could you confirm availability and shipping for this item?",
+    [
+      line + " · $" + item.price + " each",
+      "Design: " + title(design),
+      artist && "Stage name: " + (name.trim() || "Please confirm with me"),
+      personal && (profile
+        ? "Artist page: " + (profile.artist_name || profile.artist_slug) + " (/" + profile.artist_slug + ")"
+        : "Please confirm my artist page before printing."),
+      personal && ("Personal U Call It QR: " + (qrUrl || "Use my artist page. I’ll send the link.")),
+      !artist && design !== "classic" && "Fan QR: " + site,
+      !cap && size && "Preferred size: " + size,
+      "Quantity: " + (qty || "1") + " · Subtotal: $" + subtotal,
+    ].filter(Boolean).join("\n"),
     "Thanks!",
-  ]
-    .filter((v, i) => v || [1, 3, 8].includes(i))
-    .join("\n");
-  const mail =
-    "mailto:" +
-    contact +
-    "?subject=" +
-    encodeURIComponent("Merch inquiry – " + line) +
-    "&body=" +
-    encodeURIComponent(message);
+  ].join("\n\n");
+  const mail = "mailto:" + contact + "?subject=" +
+    encodeURIComponent("Merch inquiry – " + line + " · " + title(design)) +
+    "&body=" + encodeURIComponent(message);
+
+  function artwork(id: Design) {
+    if (id === "29" || id === "03") return <ArtistPrint id={id} url={qrUrl} name={name} />;
+    if (id === "classic") {
+      const label = name.trim() || "YOUR NAME";
+      return (
+        <span className="original">
+          <img src="/ucallit-logo.png.png" alt="" />
+          {artist && <b style={{ fontSize: Math.min(10, 132 / label.length) + "cqw" }}>{label}</b>}
+        </span>
+      );
+    }
+    return <img src={artRoot + "fan-" + id + ".webp"} alt="" />;
+  }
+
+  const qrNote = !personal ? "" : profile
+    ? "Your personal U Call It QR opens the song request page for " + (profile.artist_name || profile.artist_slug) + "."
+    : "The sample QR opens this shop. Your printed QR will open your own U Call It artist page.";
+
   return (
     <main className="ucMerch" onChange={() => setNotice("")}>
-      <style>{`
-  body:has(.ucMerch) .siteLogo{width:178px}
-  body:has(.ucMerch) .siteLogoWrap{background:#101012}
-  .ucMerch{background:#101012;color:#faf6ed;font:16px/1.45 Arial,sans-serif;padding:0 max(18px,calc((100% - 1140px)/2)) 85px}
-  .ucMerch a{color:#ffcf56;text-decoration:none}
-  .ucMerch nav,.ucMerch .mrow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-  .ucMerch nav{border-block:1px solid #393735;padding:12px 0;font-size:14px}
-  .ucMerch small{font:bold 11px Arial;letter-spacing:2px;color:#ffcf56}
-  .ucMerch h1{font:900 clamp(46px,6vw,84px)/1 'League Spartan',Arial,sans-serif;letter-spacing:-.045em;margin:0}
-  .ucMerch h1 span{color:#ffce4c}
-  .ucMerch .mhead{margin:32px 0 10px}
-  .ucMerch button,.ucMerch .send,.ucMerch input,.ucMerch select{border:1px solid #515052;border-radius:10px;color:inherit;background:#242426;padding:13px 17px;font:bold 16px Arial;cursor:pointer}
-  .ucMerch :focus-visible{outline:3px solid #98caff;outline-offset:3px}
-  .ucMerch .switch{display:flex;gap:5px}
-  .ucMerch .switch [aria-pressed=true],.ucMerch .send{color:#151413;background:#ffce4c;border-color:#ffce4c}
-  .ucMerch p{color:#d3d0ca;margin:10px 0 18px}
-  .ucMerch .items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:24px 0}
-  .ucMerch .items button{padding:0;overflow:hidden;text-align:left;border:2px solid transparent;border-radius:17px}
-  .ucMerch .items button:hover{border-color:#b8ac92}
-  .ucMerch .items button[aria-pressed=true]{border-color:#ffce4c}
-  .ucMerch .mock{display:block;position:relative;width:100%;aspect-ratio:1;background:#e3c4a1 url(/merch.webp) no-repeat;background-size:300% 100%;container-type:inline-size}
-  .ucMerch .mock img{position:absolute;left:50%;transform:translateX(-50%);opacity:.94;width:52%;top:22%}
-  .ucMerch .mock.hat img{top:21%;width:41%}
-  .ucMerch .custom img{top:20%;width:43%}
-  .ucMerch .custom.hat img{top:19%;width:36%}
-  .ucMerch .mock b{position:absolute;top:48%;left:50%;transform:translateX(-50%);color:#fff3d7;white-space:nowrap;font-family:Arial;text-transform:uppercase}
-  .ucMerch .hat b{top:43%}
-  .ucMerch .caption{display:flex;justify-content:space-between;align-items:center;padding:18px 14px;gap:6px}
-  .ucMerch .caption i{display:grid;place-items:center;font:700 16px Arial;border:1px solid #868380;border-radius:50%;width:23px;height:23px;flex-shrink:0}
-  .ucMerch [aria-pressed=true] i{background:#ffce4c;color:#111;border-color:#ffce4c}
-  .ucMerch .ask{background:#1c1c20;border-radius:18px;padding:26px}
-  .ucMerch h2{font:bold 24px Arial;margin:6px 0}
-  .ucMerch .opts{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
-  .ucMerch input,.ucMerch select{display:block;margin-top:6px;max-width:100%;font-weight:400}
-  .ucMerch input[type=text]{width:330px;cursor:text}
-  .ucMerch input[type=number]{width:95px}
-  .ucMerch label{display:block;font-size:14px}
-  .ucMerch .fine{font-size:14px;margin-bottom:0;overflow-wrap:anywhere}
-  @media(max-width:720px){.ucMerch .items{gap:10px;grid-template-columns:1fr}.ucMerch .items button{display:flex;align-items:center}.ucMerch .mock{width:43%;flex-shrink:0}.ucMerch .caption{flex:1;padding:10px}.ucMerch .ask{padding:17px}.ucMerch .opts{gap:10px}.ucMerch .send{text-align:center;width:100%}.ucMerch .switch{width:100%}.ucMerch .switch button{flex:1}}
-  `}</style>
-      <nav>
-        <Link href="/">← Home</Link>
-        <small>MERCH PREVIEW</small>
-      </nav>
-      <div className="mhead mrow">
-        <h1>
-          Merch <span>table</span>
-        </h1>
-        <div className="switch" role="group" aria-label="Collection">
-          {["For fans", "For artists"].map((t, i) => (
-            <button
-              key={t}
-              aria-pressed={artist === !!i}
-              onClick={() => {
-                setArtist(!!i);
-                setNotice("");
-              }}
-            >
-              {t}
-            </button>
-          ))}
+      <header>
+        <div>
+          <Link href="/" className="back">← Home</Link>
+          <h1>Merch <em>table</em></h1>
         </div>
-      </div>
-      <p>
-        {artist
-          ? "Preview your stage name under the U Call It logo."
-          : "Pick your favorite U Call It Happy Hour design to ask about availability."}
-      </p>
-      {artist && (
-        <label>
-          Stage name (optional)
-          <input
-            type="text"
-            placeholder="Your stage name"
-            value={name}
-            maxLength={36}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-      )}
-      <div className="items" role="group" aria-label="Choose an item">
-        {products.map((product, i) => {
-          const sample = name.trim() || "Your name";
-          return (
-            <button
-              key={product}
-              aria-pressed={selected === i}
-              onClick={() => {
-                select(i);
-                setNotice("");
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className={
-                  "mock " + (i === 2 ? "hat " : "") + (artist ? "custom" : "")
-                }
-                style={{ backgroundPosition: 50 * i + "% center" }}
-              >
-                <img src="/ucallit-logo.png.png" alt="" />
-                {artist && (
-                  <b
-                    style={{
-                      fontSize:
-                        Math.min(4.2, 51 / sample.toUpperCase().length) + "cqw",
-                    }}
-                  >
-                    {sample}
-                  </b>
-                )}
-              </span>
-              <span className="caption">
-                <span>{product}<strong style={{display:"block",color:"#ffcf56",marginTop:5}}>${prices[i]}</strong></span>
-                <i aria-hidden="true">{selected === i ? "✓" : ""}</i>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <section className="ask">
-        <small>PRICE &amp; AVAILABILITY</small>
-        <h2 aria-live="polite">{line} · ${prices[selected]} each</h2>
-        <p>
-          These designs are previews. Ask us about sizes, availability and shipping
-          before placing an order.
-        </p>
-        <p aria-live="polite">Subtotal <strong>${subtotal}</strong> before shipping and any applicable tax.</p>
-        <div className="opts">
-          {selected !== 2 && (
-            <label>
-              Preferred size
-              <select value={size} onChange={(e) => setSize(e.target.value)}>
-                <option value="">Ask about sizes</option>
-                {["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"].map(
-                  (s) => (
-                    <option key={s}>{s}</option>
-                  ),
-                )}
-              </select>
-            </label>
-          )}
-          <label>
-            Quantity
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={qty}
-              onChange={(e) =>
-                setQty(
-                  e.target.value
-                    .replace(/[^0-9]/g, "")
-                    .replace(/^0+/, "")
-                    .slice(0, 4),
-                )
-              }
-              onBlur={() => {
-                if (!qty) setQty("1");
-              }}
-            />
-          </label>
-          <a className="send" href={mail}>
-            Email inquiry ↗
-          </a>
-          <button
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(message);
-                setNotice("Copied. Paste the inquiry into your email.");
-              } catch {
-                setNotice("Select and copy the message below.");
-              }
-            }}
-          >
-            Copy inquiry
+        <nav aria-label="Merch collection">
+          <Link href="/merch" scroll={false} aria-current={!artist ? "page" : undefined}
+            onClick={() => setNotice("")}>For fans</Link>
+          <Link href={"/merch?collection=artist" + (requestedSlug ? "&artist=" + encodeURIComponent(requestedSlug) : "")}
+            scroll={false} aria-current={artist ? "page" : undefined}
+            onClick={() => setNotice("")}>For artists</Link>
+        </nav>
+      </header>
+      <div className="shopGrid">
+        <section className="productView" aria-label="Product preview">
+          <button className="mockup" aria-label={"View artwork for " + title(design)}
+            style={{ backgroundPosition: selected * 50 + "% center" }}
+            onClick={() => zoom.current?.showModal()}>
+            <span className={"print " + (design === "classic" ? "logo " : "") + (cap ? "cap" : "")} aria-hidden="true">
+              {artwork(design)}
+            </span>
+            <span className="viewArt">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" /><path d="M15 15l7 7M6 10h8M10 6v8" />
+              </svg>
+              View artwork
+            </span>
           </button>
-        </div>
-        <p className="fine" role="status">
-          {notice || "Your email app opens a draft. Send it when you're ready."}{" "}
-          <a href={"mailto:" + contact}>{contact}</a>
-        </p>
-        {notice.startsWith("Select") && (
-          <p style={{ whiteSpace: "pre-wrap" }}>{message}</p>
-        )}
-      </section>
+          <div className="legend" aria-live="polite"><strong>{title(design)}</strong><span>{item.label}</span></div>
+          <dialog ref={zoom} aria-label={"Artwork for " + title(design)}
+            onClick={e => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
+            <div className="zoomTop">
+              <strong>{title(design)}</strong>
+              <button onClick={() => zoom.current?.close()}>Close ×</button>
+            </div>
+            <div className="fullArt">{artwork(design)}</div>
+            {qrNote && <p>{qrNote}</p>}
+          </dialog>
+        </section>
+
+        <section className="config" aria-label="Merch options">
+          <div role="group" aria-label="Choose an item" className="productChoices">
+            {products.map((product, i) => (
+              <button key={product.label} aria-pressed={selected === i}
+                onClick={() => { select(i); setNotice(""); }}>
+                <span>{product.label}</span><strong>{"$" + product.price}</strong>
+              </button>
+            ))}
+          </div>
+          {!cap ? (
+            <div>
+              <h2>Choose a design</h2>
+              <div className="designs" role="group" aria-label="Choose a design">
+                {(artist ? artists : fans).map(id => (
+                  <button key={id} aria-pressed={design === id} aria-label={title(id)}
+                    onClick={() => { (artist ? setArtistPrint : setFanPrint)(id); setNotice(""); }}>
+                    <span className="tile" aria-hidden="true">{artwork(id)}</span>
+                    <span>{id === "classic" ? "Classic" : "#" + id}</span>
+                  </button>
+                ))}
+              </div>
+              {!artist && design !== "classic" && (
+                <p>Scan the QR on your tee or sweatshirt to find live artists on U Call It.</p>
+              )}
+            </div>
+          ) : <p>Baseball caps feature the classic U Call It logo{artist ? " and your stage name" : ""}.</p>}
+
+          {artist && (
+            <div className="personalize">
+              {personal && <>
+                <h2>Your name and personal U Call It QR code</h2>
+                <p>Fans scan your shirt to visit your artist page and request songs.</p>
+                <label>Your U Call It artist page
+                  <select value={profile?.artist_slug || ""} disabled={!profiles?.length}
+                    onChange={e => {
+                      setChoice(e.target.value);
+                      setCustomName(null);
+                    }}>
+                    <option value="">{profiles === null ? "Loading artists…" : profiles.length
+                      ? "Choose your artist page" : "Confirm your page by email"}</option>
+                    {profiles?.map(p => <option key={p.artist_slug} value={p.artist_slug}>
+                      {p.artist_name || p.artist_slug} · /{p.artist_slug}
+                    </option>)}
+                  </select>
+                </label>
+              </>}
+              <label>Stage name on the {cap ? "cap" : "print"}
+                <input type="text" placeholder="YOUR NAME" maxLength={48} value={name}
+                  onChange={e => setCustomName(e.target.value)} />
+              </label>
+              {personal && <p className="hint" aria-live="polite">
+                {profile ? <>Your QR opens <a href={page} target="_blank" rel="noreferrer">
+                  ucallithappyhour.com/{profile.artist_slug}</a></> : qrNote}
+                {profiles !== null && !profile && " Can’t find your page? Include its link in your email."}
+              </p>}
+            </div>
+          )}
+          <div className="order">
+            <div className="fields">
+              {!cap && <label>Preferred size
+                <select value={size} onChange={e => setSize(e.target.value)}>
+                  <option value="">Ask about sizes</option>
+                  {["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"].map(s => <option key={s}>{s}</option>)}
+                </select>
+              </label>}
+              <label>Quantity
+                <input type="number" inputMode="numeric" min="1" step="1" max="9999" value={qty}
+                  onChange={e => setQty(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, "").slice(0, 4))}
+                  onBlur={() => { if (!qty) setQty("1"); }} />
+              </label>
+              <div aria-live="polite" className="total">Subtotal<strong>{"$" + subtotal}</strong></div>
+            </div>
+            <p className="hint">Ask about availability, shipping and any tax before ordering.</p>
+            <div className="actions">
+              <a className="send" href={mail}>Email inquiry</a>
+              <button onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(message);
+                  setNotice("Copied. Paste the inquiry into your email.");
+                } catch {
+                  setNotice("Select and copy the message below.");
+                }
+              }}>Copy inquiry</button>
+            </div>
+            <p className="hint" role="status">
+              {notice || "Your email app opens a draft to"}{" "}
+              <a href={"mailto:" + contact}>{contact}</a>
+            </p>
+            {notice.startsWith("Select") && <p style={{ whiteSpace: "pre-wrap" }}>{message}</p>}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

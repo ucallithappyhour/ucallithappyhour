@@ -38,6 +38,7 @@ export default function PwaInstaller() {
     "agents",
     "api",
     "dashboard",
+    "merch",
     "register",
     "registrations",
     "request-song",
@@ -62,6 +63,7 @@ export default function PwaInstaller() {
     const isAgentReferral = pathname === "/register" && params.has("agent");
     const isMainPage = pathname === "/";
     const alreadyWelcomed = sessionStorage.getItem("qr-welcome-seen") === "1";
+    if (pathname === "/merch") setShowQrWelcome(false);
 
     if (
       !isStandalone() &&
