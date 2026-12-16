@@ -33,7 +33,7 @@ body:has(.ucMerch) .siteLogo {width:144px}
 }
 .ucMerch .print {position:absolute;left:50%;top:22%;width:47.5%;transform:translateX(-50%);mix-blend-mode:screen}
 .ucMerch .mockup.backView {background-image:url(/merch-art/apparel-backs.webp);background-size:200% 100%}
-.ucMerch .print.chest {left:36%;top:24%;width:17%;mix-blend-mode:normal}
+.ucMerch .print.chest {left:64%;top:24%;width:17%;mix-blend-mode:normal}
 .ucMerch .print.backPrint {width:59%;top:21%}
 .ucMerch .print.cap {width:24%;top:22%;left:50%}
 .ucMerch .previewSides {display:flex;gap:8px;margin-bottom:12px}
