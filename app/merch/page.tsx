@@ -89,13 +89,13 @@ function MerchTable() {
   const qrUrl = page ? page + "?qr=1" : "";
   const line = (artist ? "Artist" : "Fan") + " · " + item.label;
   const subtotal = item.price * Number(qty || 1);
-  const previewTitle = cap ? title(design) : front ? pickColor + " distressed pick · Front right chest" : title(design) + " · Back";
+  const previewTitle = cap ? title(design) : front ? pickColor + " distressed pick · Front left chest" : title(design) + " · Back";
   const message = [
     "Hi U Call It Happy Hour!",
     "Could you confirm availability and shipping for this item?",
     [
       line + " · $" + item.price + " each",
-      cap ? "Design: " + title(design) : "Front: " + pickColor + " distressed guitar pick · right chest",
+      cap ? "Design: " + title(design) : "Front: " + pickColor + " distressed guitar pick · left chest",
       !cap && "Back: " + title(design),
       artist && "Stage name: " + (name.trim() || "Please confirm with me"),
       personal && (profile
@@ -170,7 +170,7 @@ function MerchTable() {
             </span>
           </button>
           <div className="legend" aria-live="polite"><strong>{previewTitle}</strong><span>{item.label}</span></div>
-          {!cap && <p className="placementNote">{pickColor} pick on the front right chest. Your selected design on the back.</p>}
+          {!cap && <p className="placementNote">{pickColor} pick on the front left chest (right side in the preview). Your selected design on the back.</p>}
           <dialog ref={zoom} aria-label={"Artwork for " + previewTitle}
             onClick={e => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
             <div className="zoomTop">
