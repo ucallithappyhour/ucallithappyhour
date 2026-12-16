@@ -146,10 +146,10 @@ function MerchTable() {
         </div>
         <nav aria-label="Merch collection">
           <Link href="/merch" scroll={false} aria-current={!artist ? "page" : undefined}
-            onClick={() => setNotice("")}>For fans</Link>
+            onClick={() => { setSide("back"); if (cap) select(0); setNotice(""); }}>For fans</Link>
           <Link href={"/merch?collection=artist" + (requestedSlug ? "&artist=" + encodeURIComponent(requestedSlug) : "")}
             scroll={false} aria-current={artist ? "page" : undefined}
-            onClick={() => setNotice("")}>For artists</Link>
+            onClick={() => { setSide("back"); if (cap) select(0); setNotice(""); }}>For artists</Link>
         </nav>
       </header>
       <div className="shopGrid">
@@ -195,7 +195,7 @@ function MerchTable() {
           </div>
           {!cap ? (
             <div>
-              <h2>Choose a back design</h2>
+              <h2>{artist ? "Artist back designs" : "Fan back designs"}</h2>
               <div className={"designs " + (artist ? "artistDesigns" : "fanDesigns")} role="group" aria-label="Choose a back design">
                 {(artist ? artists : fans).map(id => (
                   <button key={id} aria-pressed={design === id} aria-label={title(id)}
