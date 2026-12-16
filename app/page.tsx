@@ -665,7 +665,7 @@ export default function Home() {
 
             <section className="section" style={{textAlign:"center",padding:"24px 16px"}}>
               <h2 style={{color:"#ffd84d",margin:"0 0 10px"}}>Merch for fans &amp; artists</h2>
-              <p style={{marginBottom:20}}>Preview T-shirts, crewneck sweatshirts and hats with our logo or your stage name.</p>
+              <p style={{marginBottom:20}}>Choose a fan tee, sweatshirt or cap. Artists can add their stage name and personal U Call It QR code to tees and sweatshirts.</p>
               <Link className="btn" href="/merch">Explore merch →</Link>
             </section>
 

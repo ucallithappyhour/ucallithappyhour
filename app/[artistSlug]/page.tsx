@@ -434,6 +434,13 @@ export default function DynamicArtistPage() {
     </div>
   </div>
 )}
+<section className="section">
+  <h2>Artist merch</h2>
+  <p className="empty">Preview T-shirts and sweatshirts featuring {artistName} and a personal U Call It QR code that brings fans back to this page.</p>
+  <Link className="btn secondary" href={"/merch?collection=artist&artist=" + encodeURIComponent(artist.artist_slug)}>
+    View artist designs
+  </Link>
+</section>
   </div>
       </div>
     </main>

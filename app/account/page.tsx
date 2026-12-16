@@ -1438,6 +1438,10 @@ const visibleGigs = gigs
       <Link className="btn" href="/account/marketing-kit">
         🎨 Open Marketing Kit
       </Link>
+      <Link className="btn secondary" href={"/merch?collection=artist&artist=" + encodeURIComponent(selectedArtist)}>
+        Preview artist merch
+      </Link>
+      <p className="empty">Put your stage name and personal U Call It QR code on a T-shirt or sweatshirt. Fans can scan it to request songs from you.</p>
     </div>
   </section>
 
