@@ -32,8 +32,13 @@ body:has(.ucMerch) .siteLogo {width:144px}
   padding:0;border:none;border-radius:18px;cursor:zoom-in;isolation:isolate;
 }
 .ucMerch .print {position:absolute;left:50%;top:22%;width:47.5%;transform:translateX(-50%);mix-blend-mode:screen}
-.ucMerch .print.logo {width:48%;top:21%}
-.ucMerch .print.cap {width:37%;top:19%}
+.ucMerch .mockup.backView {background-image:url(/merch-art/apparel-backs.webp);background-size:200% 100%}
+.ucMerch .print.chest {left:36%;top:24%;width:17%;mix-blend-mode:normal}
+.ucMerch .print.backPrint {width:59%;top:21%}
+.ucMerch .print.cap {width:24%;top:22%;left:50%}
+.ucMerch .previewSides {display:flex;gap:8px;margin-bottom:12px}
+.ucMerch .previewSides button {flex:1;padding:10px 14px;font-size:14px}
+.ucMerch .placementNote {font-size:14px;margin:0 0 16px}
 .ucMerch .print img,.ucMerch .print svg,.ucMerch .tile img,.ucMerch .tile svg,
 .ucMerch .fullArt img,.ucMerch .fullArt svg {width:100%;height:auto;display:block}
 .ucMerch .original {display:block;width:100%;container-type:inline-size;text-align:center}
@@ -50,7 +55,8 @@ body:has(.ucMerch) .siteLogo {width:144px}
 .ucMerch .productChoices,.ucMerch .designs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .ucMerch .productChoices button {padding:13px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
 .ucMerch .productChoices strong {font-size:21px;color:var(--gold)}
-.ucMerch .designs {grid-template-columns:repeat(5,minmax(0,1fr))}
+.ucMerch .designs.fanDesigns {grid-template-columns:repeat(4,minmax(0,1fr))}
+.ucMerch .designs.artistDesigns {grid-template-columns:repeat(2,minmax(0,1fr))}
 .ucMerch .designs button {background:#080809;overflow:hidden;padding:5px 4px 8px;font-size:13px}
 .ucMerch .tile {display:flex;width:100%;align-items:center;aspect-ratio:1.13;background:#000;margin-bottom:7px}
 .ucMerch button:hover {border-color:#bcac8b}

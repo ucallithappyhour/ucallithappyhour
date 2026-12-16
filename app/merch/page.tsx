@@ -22,8 +22,8 @@ const designs = {
 };
 type Design = keyof typeof designs;
 type Profile = { artist_slug: string; artist_name: string | null };
-const fans: Design[] = ["29A", "03A", "25A", "59", "classic"];
-const artists: Design[] = ["29", "03", "classic"];
+const fans: Design[] = ["29A", "03A", "25A", "59"];
+const artists: Design[] = ["29", "03"];
 const contact = "u.call.it.happy.hour@gmail.com";
 const site = "https://www.ucallithappyhour.com/";
 const title = (id: Design) => (id === "classic" ? "" : "#" + id + " · ") + designs[id];
@@ -44,6 +44,7 @@ function MerchTable() {
   const [choice, setChoice] = useState<string | null>(null);
   const [customName, setCustomName] = useState<string | null>(null);
   const [selected, select] = useState(0);
+  const [side, setSide] = useState<"front" | "back">("front");
   const [fanPrint, setFanPrint] = useState<Design>("29A");
   const [artistPrint, setArtistPrint] = useState<Design>("29");
   const [size, setSize] = useState("");
@@ -78,6 +79,7 @@ function MerchTable() {
   const profile = profiles?.find(p => p.artist_slug === (choice ?? requestedSlug));
   const name = artist ? (customName ?? profile?.artist_name ?? profile?.artist_slug ?? "") : "";
   const cap = selected === 2;
+  const front = !cap && side === "front";
   const item = products[selected];
   const design = cap ? "classic" : artist ? artistPrint : fanPrint;
   const personal = artist && design !== "classic";
@@ -86,12 +88,14 @@ function MerchTable() {
   const qrUrl = page ? page + "?qr=1" : "";
   const line = (artist ? "Artist" : "Fan") + " · " + item.label;
   const subtotal = item.price * Number(qty || 1);
+  const previewTitle = cap ? title(design) : front ? "Gold distressed pick · Front right chest" : title(design) + " · Back";
   const message = [
     "Hi U Call It Happy Hour!",
     "Could you confirm availability and shipping for this item?",
     [
       line + " · $" + item.price + " each",
-      "Design: " + title(design),
+      cap ? "Design: " + title(design) : "Front: Gold distressed guitar pick · right chest",
+      !cap && "Back: " + title(design),
       artist && "Stage name: " + (name.trim() || "Please confirm with me"),
       personal && (profile
         ? "Artist page: " + (profile.artist_name || profile.artist_slug) + " (/" + profile.artist_slug + ")"
@@ -113,7 +117,9 @@ function MerchTable() {
       const label = name.trim() || "YOUR NAME";
       return (
         <span className="original">
-          <img src="/ucallit-logo.png.png" alt="" />
+          <svg viewBox="118 39 380 316" aria-hidden="true">
+            <image href="/ucallit-logo.png.png" width="612" height="408" />
+          </svg>
           {artist && <b style={{ fontSize: Math.min(10, 132 / label.length) + "cqw" }}>{label}</b>}
         </span>
       );
@@ -124,6 +130,9 @@ function MerchTable() {
   const qrNote = !personal ? "" : profile
     ? "Your personal U Call It QR opens the song request page for " + (profile.artist_name || profile.artist_slug) + "."
     : "The sample QR opens this shop. Your printed QR will open your own U Call It artist page.";
+
+  const frontArt = <img src={artRoot + "front-pick-gold.webp"} alt="" />;
+  const previewArt = front ? frontArt : artwork(design);
 
   return (
     <main className="ucMerch" onChange={() => setNotice("")}>
@@ -142,11 +151,15 @@ function MerchTable() {
       </header>
       <div className="shopGrid">
         <section className="productView" aria-label="Product preview">
-          <button className="mockup" aria-label={"View artwork for " + title(design)}
-            style={{ backgroundPosition: selected * 50 + "% center" }}
+          {!cap && <div className="previewSides" role="group" aria-label="View front or back">
+            <button aria-pressed={side === "front"} onClick={() => setSide("front")}>Front</button>
+            <button aria-pressed={side === "back"} onClick={() => setSide("back")}>Back</button>
+          </div>}
+          <button className={"mockup" + (!cap && !front ? " backView" : "")} aria-label={"View artwork for " + previewTitle}
+            style={{ backgroundPosition: cap ? "100.5% center" : selected * (front ? 50 : 100) + "% center" }}
             onClick={() => zoom.current?.showModal()}>
-            <span className={"print " + (design === "classic" ? "logo " : "") + (cap ? "cap" : "")} aria-hidden="true">
-              {artwork(design)}
+            <span className={"print " + (cap ? "cap" : front ? "chest" : "backPrint")} aria-hidden="true">
+              {previewArt}
             </span>
             <span className="viewArt">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -155,15 +168,16 @@ function MerchTable() {
               View artwork
             </span>
           </button>
-          <div className="legend" aria-live="polite"><strong>{title(design)}</strong><span>{item.label}</span></div>
-          <dialog ref={zoom} aria-label={"Artwork for " + title(design)}
+          <div className="legend" aria-live="polite"><strong>{previewTitle}</strong><span>{item.label}</span></div>
+          {!cap && <p className="placementNote">Gold pick on the front right chest. Your selected design on the back.</p>}
+          <dialog ref={zoom} aria-label={"Artwork for " + previewTitle}
             onClick={e => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
             <div className="zoomTop">
-              <strong>{title(design)}</strong>
+              <strong>{previewTitle}</strong>
               <button onClick={() => zoom.current?.close()}>Close ×</button>
             </div>
-            <div className="fullArt">{artwork(design)}</div>
-            {qrNote && <p>{qrNote}</p>}
+            <div className="fullArt">{previewArt}</div>
+            {!front && qrNote && <p>{qrNote}</p>}
           </dialog>
         </section>
 
@@ -178,18 +192,18 @@ function MerchTable() {
           </div>
           {!cap ? (
             <div>
-              <h2>Choose a design</h2>
-              <div className="designs" role="group" aria-label="Choose a design">
+              <h2>Choose a back design</h2>
+              <div className={"designs " + (artist ? "artistDesigns" : "fanDesigns")} role="group" aria-label="Choose a back design">
                 {(artist ? artists : fans).map(id => (
                   <button key={id} aria-pressed={design === id} aria-label={title(id)}
-                    onClick={() => { (artist ? setArtistPrint : setFanPrint)(id); setNotice(""); }}>
+                    onClick={() => { (artist ? setArtistPrint : setFanPrint)(id); setSide("back"); setNotice(""); }}>
                     <span className="tile" aria-hidden="true">{artwork(id)}</span>
-                    <span>{id === "classic" ? "Classic" : "#" + id}</span>
+                  <span>{"#" + id}</span>
                   </button>
                 ))}
               </div>
               {!artist && design !== "classic" && (
-                <p>Scan the QR on your tee or sweatshirt to find live artists on U Call It.</p>
+                <p>Scan the QR on the back of your tee or sweatshirt to find live artists on U Call It.</p>
               )}
             </div>
           ) : <p>Baseball caps feature the classic U Call It logo{artist ? " and your stage name" : ""}.</p>}
@@ -198,7 +212,7 @@ function MerchTable() {
             <div className="personalize">
               {personal && <>
                 <h2>Your name and personal U Call It QR code</h2>
-                <p>Fans scan your shirt to visit your artist page and request songs.</p>
+                <p>Fans scan the back of your shirt to visit your artist page and request songs.</p>
                 <label>Your U Call It artist page
                   <select value={profile?.artist_slug || ""} disabled={!profiles?.length}
                     onChange={e => {
@@ -213,7 +227,7 @@ function MerchTable() {
                   </select>
                 </label>
               </>}
-              <label>Stage name on the {cap ? "cap" : "print"}
+              <label>Stage name on the {cap ? "cap" : "back print"}
                 <input type="text" placeholder="YOUR NAME" maxLength={48} value={name}
                   onChange={e => setCustomName(e.target.value)} />
               </label>
