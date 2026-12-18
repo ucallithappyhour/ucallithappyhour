@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import SkipGigDates from "../../../components/SkipGigDates";
+import { validExcludedDates } from "../../../lib/gigSchedule";
 import { supabase } from "../../../lib/supabase";
 
 type Registration = {
@@ -32,6 +34,7 @@ type Gig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
 };
 
 function makeSlug(name: string) {
@@ -78,6 +81,8 @@ export default function AdminRegistrationsPage() {
   const [editStartTime, setEditStartTime] = useState("");
   const [editEndTime, setEditEndTime] = useState("");
   const [editRecurringType, setEditRecurringType] = useState("One-Time");
+
+  const [editExcludedDates, setEditExcludedDates] = useState<string[]>([]);
 
   const totalAgentReferrals = useMemo(
     () => registrations.filter((r) => r.referring_agent).length,
@@ -126,7 +131,7 @@ export default function AdminRegistrationsPage() {
     const { data, error } = await supabase
       .from("gigs")
       .select(
-        "id, artist_slug, venue_name, venue_address, gig_date, start_time, end_time, recurring_type"
+        "id, artist_slug, venue_name, venue_address, gig_date, start_time, end_time, recurring_type, excluded_dates"
       )
       .order("gig_date", { ascending: true });
 
@@ -209,6 +214,7 @@ export default function AdminRegistrationsPage() {
     setEditStartTime(gig.start_time || "");
     setEditEndTime(gig.end_time || "");
     setEditRecurringType(gig.recurring_type || "One-Time");
+    setEditExcludedDates(gig.excluded_dates || []);
     setMessage("Editing gig.");
   }
 
@@ -220,6 +226,7 @@ export default function AdminRegistrationsPage() {
     setEditStartTime("");
     setEditEndTime("");
     setEditRecurringType("One-Time");
+    setEditExcludedDates([]);
   }
 
   async function saveGig(gig: Gig) {
@@ -231,7 +238,8 @@ export default function AdminRegistrationsPage() {
         gig_date: editGigDate || null,
         start_time: editStartTime || null,
         end_time: editEndTime || null,
-        recurring_type: editRecurringType
+        recurring_type: editRecurringType,
+        excluded_dates: validExcludedDates(editGigDate, editRecurringType, editExcludedDates)
       })
       .eq("id", gig.id);
 
@@ -460,6 +468,8 @@ export default function AdminRegistrationsPage() {
                           <option>Weekly</option>
                           <option>Monthly</option>
                         </select>
+
+                        <SkipGigDates gigDate={editGigDate} recurringType={editRecurringType} dates={editExcludedDates} onChange={setEditExcludedDates} />
 
                         <button className="btn" onClick={() => saveGig(gig)}>
                           Save Changes

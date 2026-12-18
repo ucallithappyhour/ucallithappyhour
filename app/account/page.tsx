@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import SkipGigDates from "../../components/SkipGigDates";
+import { upcomingGigOccurrences, validExcludedDates } from "../../lib/gigSchedule";
 import { setupPayment, tipUrl } from "../../lib/tipMethods";
 
 const ADMIN_EMAIL = "u.call.it.happy.hour@gmail.com";
@@ -38,6 +40,7 @@ type Gig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
   special_note: string | null;
   allow_requests: boolean | null;
 };
@@ -49,6 +52,7 @@ type NewGig = {
   start_time: string;
   end_time: string;
   recurring_type: string;
+  excluded_dates: string[];
   special_note: string;
   allow_requests: boolean;
 };
@@ -99,6 +103,7 @@ const emptyGig: NewGig = {
   start_time: "",
   end_time: "",
   recurring_type: "One-Time",
+  excluded_dates: [],
   special_note: "",
   allow_requests: true
 };
@@ -478,6 +483,7 @@ async function deletePaymentMethod(id: number | null) {
       start_time: newGig.start_time,
       end_time: newGig.end_time,
       recurring_type: newGig.recurring_type,
+      excluded_dates: validExcludedDates(newGig.gig_date, newGig.recurring_type, newGig.excluded_dates),
       special_note: newGig.special_note || null,
       allow_requests: newGig.allow_requests
     });
@@ -502,6 +508,7 @@ async function deletePaymentMethod(id: number | null) {
       start_time: gig.start_time || "",
       end_time: gig.end_time || "",
       recurring_type: gig.recurring_type || "One-Time",
+      excluded_dates: gig.excluded_dates || [],
       special_note: gig.special_note || "",
       allow_requests: gig.allow_requests !== false
     });
@@ -534,6 +541,7 @@ async function deletePaymentMethod(id: number | null) {
           start_time: newGig.start_time,
           end_time: newGig.end_time,
           recurring_type: newGig.recurring_type,
+          excluded_dates: validExcludedDates(newGig.gig_date, newGig.recurring_type, newGig.excluded_dates),
           special_note: newGig.special_note || null,
           allow_requests: newGig.allow_requests
         })
@@ -618,45 +626,8 @@ async function deletePaymentMethod(id: number | null) {
   }
 
   function getNextGigDateValue(gig: Gig) {
-  if (!gig.gig_date) return null;
-
-  const todayKey = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/New_York"
-  });
-
-  const recurringType = (gig.recurring_type || "One-Time").toLowerCase();
-  const nextDate = new Date(`${gig.gig_date}T12:00:00`);
-
-  if (recurringType === "weekly") {
-    while (
-      nextDate.toLocaleDateString("en-CA", {
-        timeZone: "America/New_York"
-      }) < todayKey
-    ) {
-      nextDate.setDate(nextDate.getDate() + 7);
-    }
-  } else if (recurringType === "monthly") {
-    while (
-      nextDate.toLocaleDateString("en-CA", {
-        timeZone: "America/New_York"
-      }) < todayKey
-    ) {
-      nextDate.setMonth(nextDate.getMonth() + 1);
-    }
-  } else {
-    const gigDateKey = nextDate.toLocaleDateString("en-CA", {
-      timeZone: "America/New_York"
-    });
-
-    if (gigDateKey < todayKey) {
-      return null;
-    }
+    return upcomingGigOccurrences([gig], new Date(), 1)[0]?.occurrenceDate ?? null;
   }
-
-  return nextDate.toLocaleDateString("en-CA", {
-    timeZone: "America/New_York"
-  });
-}
 
   function formatGigDate(dateValue: string | null) {
     if (!dateValue) return "Date TBD";
@@ -1310,6 +1281,9 @@ const visibleGigs = gigs
     <option value="Weekly">Weekly</option>
     <option value="Monthly">Monthly</option>
   </select>
+
+  <SkipGigDates gigDate={newGig.gig_date} recurringType={newGig.recurring_type}
+    dates={newGig.excluded_dates} onChange={dates => setNewGig(prev => ({...prev, excluded_dates: dates}))} />
 
   <label>Special Note</label>
   <textarea

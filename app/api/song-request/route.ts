@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     // QR/direct links may not contain a gig. Resolve tonight's target on the server.
     if (resolvedRequestType === "tonight" && !resolvedGigId) {
       const { data: gigs, error } = await supabase.from("gigs")
-        .select("id, gig_date, start_time, end_time, recurring_type, allow_requests")
+        .select("id, gig_date, start_time, end_time, recurring_type, excluded_dates, allow_requests")
         .eq("artist_slug", artist_slug);
       if (error) return NextResponse.json({ error: "Could not load performances." }, { status: 500 });
       const selected = upcomingGigOccurrences(gigs || [], new Date(), 1)[0];
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     let validatedGig: any = null;
     if (resolvedGigId) {
       const { data: gig, error } = await supabase.from("gigs")
-        .select("id, artist_slug, allow_requests, gig_date, recurring_type, start_time, end_time")
+        .select("id, artist_slug, allow_requests, gig_date, recurring_type, start_time, end_time, excluded_dates")
         .eq("id", resolvedGigId).eq("artist_slug", artist_slug).maybeSingle();
       if (error) return NextResponse.json({ error: "Could not load performance." }, { status: 500 });
       if (!gig) return NextResponse.json({ error: "That performance does not belong to this artist." }, { status: 400 });

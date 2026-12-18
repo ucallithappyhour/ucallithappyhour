@@ -7,6 +7,7 @@ export type ScheduledGig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
 };
 
 export type GigOccurrence<T extends ScheduledGig> = {
@@ -57,8 +58,9 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
       : monthly ? Math.max(0, (reference.getUTCFullYear() - original.getUTCFullYear()) * 12
         + reference.getUTCMonth() - original.getUTCMonth()) : 0;
     let added = 0;
+    const excluded = new Set(gig.excluded_dates ?? []);
     // At most the previous occurrence can have expired; allow an extra step.
-    for (let attempts = 0; attempts < countPerGig + 3; attempts++, index++) {
+    for (let attempts = 0; attempts < countPerGig + 3 + excluded.size; attempts++, index++) {
       let day = anchor;
       if (weekly) day += index * 7 * DAY;
       if (monthly) {
@@ -72,8 +74,9 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
       // Missing end time: keep the listing until midnight, without inventing a duration.
       const end = endOffset === null ? day + DAY
         : day + endOffset + (startOffset !== null && endOffset <= startOffset ? DAY : 0);
-      if (end > clock) {
-        result.push({gig, occurrenceDate: new Date(day).toISOString().slice(0, 10),
+      const occurrenceDate = new Date(day).toISOString().slice(0, 10);
+      if (end > clock && !excluded.has(occurrenceDate)) {
+        result.push({gig, occurrenceDate,
           isPlaying: startOffset !== null && start <= clock && clock < end, start});
         added++;
       }
@@ -86,6 +89,7 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
 
 /** Verify user-supplied dates against the saved schedule before creating records. */
 export function isScheduledOccurrence(gig: ScheduledGig, date: string): boolean {
+  if (gig.excluded_dates?.includes(date)) return false;
   if (!gig.gig_date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const target = new Date(`${date}T00:00:00Z`);
   const anchor = new Date(`${gig.gig_date}T00:00:00Z`);
@@ -98,4 +102,11 @@ export function isScheduledOccurrence(gig: ScheduledGig, date: string): boolean 
     return target.getUTCDate() === Math.min(anchor.getUTCDate(), lastDay);
   }
   return date === gig.gig_date;
+}
+
+/** Retain only dates that match the series, including after recurrence edits. */
+export function validExcludedDates(gigDate: string, recurringType: string, dates: string[]): string[] {
+  if (!/week|month/i.test(recurringType)) return [];
+  const gig = {gig_date: gigDate, recurring_type: recurringType, start_time: null, end_time: null};
+  return [...new Set(dates)].filter(date => isScheduledOccurrence(gig, date)).sort();
 }

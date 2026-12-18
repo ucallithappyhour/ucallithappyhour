@@ -28,6 +28,7 @@ type Gig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
   special_note: string | null;
   allow_requests: boolean | null;
 };

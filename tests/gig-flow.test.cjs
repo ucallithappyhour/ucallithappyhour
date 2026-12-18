@@ -189,3 +189,22 @@ test('owner can update requests, including existing playlist workflow', async ()
     assert.ok(e.calls.at(-1).operations.some(o=>o[0]==='in' && o[1]==='artist_slug'));
   }
 });
+
+test('recurring gigs skip consecutive dates and continue the original series', () => {
+  const weekly = {...shows[0], recurring_type:'Weekly', excluded_dates:['2026-11-10','2026-11-17','2026-11-24','2026-12-01','2026-12-08']};
+  assert.equal(at([weekly],'2026-11-10T12:00:00Z',1)[0].occurrenceDate,'2026-12-15');
+  assert.equal(schedule.isScheduledOccurrence(weekly,'2026-11-17'),false);
+  assert.equal(schedule.isScheduledOccurrence(weekly,'2026-12-15'),true);
+  assert.equal(at([{...weekly,excluded_dates:[]}],'2026-11-10T12:00:00Z',1)[0].occurrenceDate,'2026-11-10');
+});
+test('monthly exceptions preserve the anchored date and validate input', () => {
+  const monthly = {...shows[0],gig_date:'2026-01-31',recurring_type:'Monthly',excluded_dates:['2026-02-28']};
+  assert.equal(at([monthly],'2026-02-01T12:00:00Z',1)[0].occurrenceDate,'2026-03-31');
+  assert.equal(schedule.validExcludedDates('2026-01-31','Monthly',['2026-02-28','2026-03-30','2026-02-28']).join(','),'2026-02-28');
+  assert.equal(schedule.validExcludedDates('2026-01-31','One-Time',['2026-01-31']).length,0);
+});
+test('direct song request for a skipped occurrence is rejected before inserting data', async () => {
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',{...activeGig,recurring_type:'Weekly',excluded_dates:['2026-11-10']})]);
+  assert.equal((await e.post(requestBody)).status,400);
+  assert.equal(e.calls.length,1);
+});

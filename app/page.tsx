@@ -21,6 +21,7 @@ type Gig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
 };
 
 function fallbackLogo(slug: string) {
@@ -238,7 +239,7 @@ export default function Home() {
       await supabase
         .from("gigs")
         .select(
-          "artist_slug, venue_name, gig_date, start_time, end_time, recurring_type"
+          "artist_slug, venue_name, gig_date, start_time, end_time, recurring_type, excluded_dates"
         )
         .in(
           "artist_slug",

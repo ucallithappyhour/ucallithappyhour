@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import SkipGigDates from "../../../components/SkipGigDates";
+import { validExcludedDates } from "../../../lib/gigSchedule";
 import { supabase } from "../../../lib/supabase";
 
 type Artist = {
@@ -18,6 +20,7 @@ type Gig = {
   start_time: string | null;
   end_time: string | null;
   recurring_type: string | null;
+  excluded_dates?: string[] | null;
   allow_requests: boolean | null;
 };
 
@@ -33,6 +36,7 @@ export default function GigsPage() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [recurringType, setRecurringType] = useState("One-Time");
+  const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [allowRequests, setAllowRequests] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -69,7 +73,7 @@ export default function GigsPage() {
     const { data, error } = await supabase
       .from("gigs")
       .select(
-        "id, artist_slug, venue_name, venue_address, gig_date, start_time, end_time, recurring_type, allow_requests"
+        "id, artist_slug, venue_name, venue_address, gig_date, start_time, end_time, recurring_type, excluded_dates, allow_requests"
       )
       .eq("artist_slug", slug)
       .order("gig_date", { ascending: true });
@@ -90,6 +94,7 @@ export default function GigsPage() {
     setStartTime("");
     setEndTime("");
     setRecurringType("One-Time");
+    setExcludedDates([]);
     setAllowRequests(true);
   }
 
@@ -101,6 +106,7 @@ export default function GigsPage() {
     setStartTime(gig.start_time || "");
     setEndTime(gig.end_time || "");
     setRecurringType(gig.recurring_type || "One-Time");
+    setExcludedDates(gig.excluded_dates || []);
     setAllowRequests(gig.allow_requests !== false);
     setMessage("Editing gig. Make changes, then save.");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -124,6 +130,7 @@ export default function GigsPage() {
           start_time: startTime || null,
           end_time: endTime || null,
           recurring_type: recurringType,
+        excluded_dates: validExcludedDates(gigDate, recurringType, excludedDates),
           allow_requests: allowRequests
         })
         .eq("id", editingGigId)
@@ -144,6 +151,7 @@ export default function GigsPage() {
         start_time: startTime || null,
         end_time: endTime || null,
         recurring_type: recurringType,
+          excluded_dates: validExcludedDates(gigDate, recurringType, excludedDates),
         allow_requests: allowRequests
       });
 
@@ -269,6 +277,8 @@ export default function GigsPage() {
                 <option>Weekly</option>
                 <option>Monthly</option>
               </select>
+
+              <SkipGigDates gigDate={gigDate} recurringType={recurringType} dates={excludedDates} onChange={setExcludedDates} />
 
               <label
                 style={{
