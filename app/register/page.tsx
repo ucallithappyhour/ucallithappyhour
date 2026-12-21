@@ -344,24 +344,30 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              <label>Artist / Band Name</label>
+              <label htmlFor="artist-name">Artist / Band Name *</label>
               <input
+                id="artist-name"
+                required
                 value={artistName}
                 onChange={(e) => setArtistName(e.target.value)}
                 placeholder="Artist or band name"
                 disabled={loading}
               />
 
-              <label>Contact Name</label>
+              <label htmlFor="contact-name">Contact Name *</label>
               <input
+                id="contact-name"
+                required
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="Your name"
                 disabled={loading}
               />
 
-              <label>Email</label>
+              <label htmlFor="artist-email">Email *</label>
               <input
+                id="artist-email"
+                required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -398,6 +404,36 @@ export default function RegisterPage() {
                 disabled={loading}
               />
 
+              {message && (
+                <div className="message" role="alert" style={{ marginTop: 16, marginBottom: 12 }}>
+                  <p>{message}</p>
+                </div>
+              )}
+
+              <div style={{ marginTop: 20 }}>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={submitRegistration}
+                  disabled={!requiredFieldsComplete || loading || !pricingReady}
+                  aria-describedby={!requiredFieldsComplete ? "checkout-requirements" : undefined}
+                  style={{
+                    width: "100%",
+                    opacity: !requiredFieldsComplete || loading || !pricingReady ? 0.55 : 1,
+                    cursor: !requiredFieldsComplete || loading || !pricingReady ? "not-allowed" : "pointer"
+                  }}
+                >
+                  {loading
+                    ? "Preparing Secure Checkout..."
+                    : !pricingReady ? "Checking Current Price..." : `Continue to Secure Checkout - $${setupFee}`}
+                </button>
+                {!requiredFieldsComplete && (
+                  <p id="checkout-requirements" style={{ marginTop: 10, opacity: 0.8, fontSize: 13 }}>
+                    Enter artist name, contact name, and email to continue.
+                  </p>
+                )}
+              </div>
+
               <div
                 style={{
                   marginTop: 30,
@@ -430,29 +466,6 @@ export default function RegisterPage() {
                   )}
                 </p>
               </div>
-
-              {message && (
-                <div className="message" style={{ marginBottom: 20 }}>
-                  <p>{message}</p>
-                </div>
-              )}
-
-              {requiredFieldsComplete ? (
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={submitRegistration}
-                  disabled={loading || !pricingReady}
-                >
-                  {loading
-                    ? "Preparing Secure Checkout..."
-                    : !pricingReady ? "Checking Current Price..." : `Continue to Secure Checkout - $${setupFee}`}
-                </button>
-              ) : (
-                <p style={{ marginTop: 14, opacity: 0.75, fontSize: 13 }}>
-                  Enter artist name, contact name, and email to continue.
-                </p>
-              )}
 
               <div className="actions" style={{ marginTop: 20 }}>
                 <Link className="btn secondary" href="/account">
