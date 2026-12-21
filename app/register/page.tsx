@@ -251,7 +251,7 @@ export default function RegisterPage() {
                 <div className="cyberWeekOffer">
                   <p className="cyberWeekLabel">{isChristmas ? "CHRISTMAS SPECIAL — $25 OFF" : "CYBER WEEK REGISTRATION SALE"}</p>
                   <p className="cyberWeekPrice"><s>$99</s> <strong>${setupFee}</strong> one-time artist setup</p>
-                  <p>{isChristmas ? "The perfect gift for the musician in your life. " : ""}Save ${savings}. All artist setup features included. No coupon needed.</p>
+                  <p>Save ${savings}. All artist setup features included. No coupon needed.</p>
                   <p>{(isChristmas ? CHRISTMAS_OFFER : CYBER_WEEK_OFFER).deadlineLabel}</p>
                   {(hasAgentReferral || hasArtistReferral) && (
                     <p>Your referral is tracked. The holiday offer replaces the usual referral discount.</p>

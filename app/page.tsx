@@ -688,7 +688,7 @@ export default function Home() {
                 <div className="cyberWeekOffer">
                   <p className="cyberWeekLabel">{isChristmas ? "CHRISTMAS SPECIAL — $25 OFF" : "CYBER WEEK REGISTRATION SALE"}</p>
                   <p className="cyberWeekPrice"><s>$99</s> <strong>{isChristmas ? "$74" : "$50"}</strong> one-time artist setup</p>
-                  <p>{isChristmas ? "The perfect gift for the musician in your life. Give them a personalized artist page, live request dashboard and QR marketing kit." : "New artists: get your personalized artist page, live request dashboard and QR marketing kit for $50."}</p>
+                  <p>{isChristmas ? "New artists: get your personalized artist page, live request dashboard and QR marketing kit for $74." : "New artists: get your personalized artist page, live request dashboard and QR marketing kit for $50."}</p>
                   <p>{(isChristmas ? CHRISTMAS_OFFER : CYBER_WEEK_OFFER).deadlineLabel}</p>
                   <Link className="btn" href="/register">{isChristmas ? "Register for $74" : "Register for $50"}</Link>
                 </div>
