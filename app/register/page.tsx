@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CYBER_WEEK_OFFER } from "../../lib/registrationPricing";
+import { CHRISTMAS_OFFER, CYBER_WEEK_OFFER } from "../../lib/registrationPricing";
 import { useRegistrationPricing } from "../../lib/useRegistrationPricing";
 
 export default function RegisterPage() {
@@ -20,7 +20,7 @@ export default function RegisterPage() {
   const hasArtistReferral = referredBy.trim() !== "";
   const hasAgentReferral = referringAgent.trim() !== "";
 
-  const { setupFee, savings, isCyberWeek, ready: pricingReady } = useRegistrationPricing(referredBy, referringAgent);
+  const { setupFee, savings, isChristmas, isCyberWeek, ready: pricingReady } = useRegistrationPricing(referredBy, referringAgent);
 
   const requiredFieldsComplete =
     artistName.trim() !== "" &&
@@ -247,14 +247,14 @@ export default function RegisterPage() {
   <h2 style={{ color: "#ffd84d" }}>Investment</h2>
               {!pricingReady ? (
                 <p style={{ marginTop: 12 }}>Checking current registration price...</p>
-              ) : isCyberWeek ? (
+              ) : (isChristmas || isCyberWeek) ? (
                 <div className="cyberWeekOffer">
-                  <p className="cyberWeekLabel">CYBER WEEK REGISTRATION SALE</p>
-                  <p className="cyberWeekPrice"><s>$99</s> <strong>$50</strong> one-time artist setup</p>
-                  <p>Save $49. All artist setup features included. No coupon needed.</p>
-                  <p>{CYBER_WEEK_OFFER.deadlineLabel}</p>
+                  <p className="cyberWeekLabel">{isChristmas ? "CHRISTMAS SPECIAL — $25 OFF" : "CYBER WEEK REGISTRATION SALE"}</p>
+                  <p className="cyberWeekPrice"><s>$99</s> <strong>${setupFee}</strong> one-time artist setup</p>
+                  <p>{isChristmas ? "The perfect gift for the musician in your life. " : ""}Save ${savings}. All artist setup features included. No coupon needed.</p>
+                  <p>{(isChristmas ? CHRISTMAS_OFFER : CYBER_WEEK_OFFER).deadlineLabel}</p>
                   {(hasAgentReferral || hasArtistReferral) && (
-                    <p>Your referral is tracked. The Cyber Week price replaces the usual referral discount.</p>
+                    <p>Your referral is tracked. The holiday offer replaces the usual referral discount.</p>
                   )}
                 </div>
               ) : hasAgentReferral || hasArtistReferral ? (
@@ -327,7 +327,7 @@ export default function RegisterPage() {
                 email are required. Notes are optional.
               </p>
 
-              {!isCyberWeek && (hasAgentReferral || hasArtistReferral) && (
+              {!isChristmas && !isCyberWeek && (hasAgentReferral || hasArtistReferral) && (
                 <div
                   style={{
                     marginTop: 18,
@@ -423,8 +423,8 @@ export default function RegisterPage() {
                 </p>
 
                 <p style={{ marginBottom: 0 }}>
-                  {isCyberWeek ? (
-                    <>Your referrals also get the <strong>$50 Cyber Week price</strong> while the offer is active. Referral discounts do not stack.</>
+                  {(isChristmas || isCyberWeek) ? (
+                    <>Your referrals also get the <strong>${setupFee} {isChristmas ? "Christmas" : "Cyber Week"} price</strong> while the offer is active. Referral discounts do not stack.</>
                   ) : (
                     <><strong>They save $20</strong> on their setup fee when they use your link.</>
                   )}

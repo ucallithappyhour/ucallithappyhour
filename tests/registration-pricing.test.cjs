@@ -162,3 +162,35 @@ test('payment amounts are validated and existing referral payments retain their 
   }
   assert.throws(() => pricing.getPaidRegistrationFee({payment_status: 'unpaid', amount_total: 5000, currency: 'usd'}));
 });
+
+test('Christmas pricing is $74 from December 21 through Christmas Day Eastern time', () => {
+  assert.equal(quote('2026-12-21T04:59:59.999Z').setupFee, 99);
+  for (const [ref, agent] of [['', ''], ['ARTIST20', ''], ['', 'AGENT25'], ['ARTIST20', 'AGENT25']]) {
+    for (const instant of ['2026-12-21T05:00:00Z', '2026-12-26T04:59:59.999Z']) {
+      const offer = quote(instant, ref, agent);
+      assert.equal(offer.setupFee, 74);
+      assert.equal(offer.setupAmount, 7400);
+      assert.equal(offer.savings, 25);
+      assert.equal(offer.discountType, 'christmas');
+      assert.equal(offer.isChristmas, true);
+    }
+  }
+  assert.equal(quote('2026-12-26T05:00:00Z').setupFee, 99);
+  assert.equal(quote('2026-12-26T05:00:00Z', 'ARTIST20').setupFee, 79);
+  assert.equal(quote('2026-12-26T05:00:00Z', '', 'AGENT25').setupFee, 74);
+});
+
+test('Christmas checkout charges exactly 7,400 cents and preserves referral attribution', async () => {
+  for (const referral of [{}, {referredBy: 'ARTIST20'}, {referringAgent: 'AGENT25'}]) {
+    const api = checkout('2026-12-21T17:00:00Z');
+    const result = await api.post({registrationId: 123, expectedSetupFee: 74, ...referral});
+    assert.equal(result.status, 200);
+    assert.equal(api.calls[0].line_items[0].price_data.unit_amount, 7400);
+    assert.equal(api.calls[0].metadata.discount_type, 'christmas');
+    assert.equal(api.calls[0].metadata.referred_by, referral.referredBy || '');
+    assert.equal(api.calls[0].metadata.referring_agent, referral.referringAgent || '');
+  }
+  const expired = checkout('2026-12-26T05:00:00Z');
+  assert.equal((await expired.post({registrationId: 123, expectedSetupFee: 74})).status, 409);
+  assert.equal(expired.calls.length, 0);
+});

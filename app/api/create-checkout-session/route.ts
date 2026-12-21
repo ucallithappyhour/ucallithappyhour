@@ -61,7 +61,9 @@ export async function POST(request: Request) {
             currency: "usd",
             product_data: {
               name:
-                discountType === "cyber_week"
+                discountType === "christmas"
+                  ? "U Call It Happy Hour Artist Setup - Christmas Special $74"
+                  : discountType === "cyber_week"
                   ? "U Call It Happy Hour Artist Setup - Cyber Week $50 Offer"
                   : discountType === "agent"
                   ? "U Call It Happy Hour Artist Setup - Agent Referral Discount"
@@ -69,7 +71,9 @@ export async function POST(request: Request) {
                   ? "U Call It Happy Hour Artist Setup - Artist Referral Discount"
                   : "U Call It Happy Hour Artist Setup",
               description:
-                discountType === "cyber_week"
+                discountType === "christmas"
+                  ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Christmas $25 discount applied."
+                  : discountType === "cyber_week"
                   ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Cyber Week offer applied."
                   : discountType === "agent"
                   ? "Personalized artist page, QR starter kit, dashboard access, referral program, and fan engagement tools. Agent referral discount applied."
