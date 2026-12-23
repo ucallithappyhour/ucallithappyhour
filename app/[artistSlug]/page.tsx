@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import TipButton, { useTipMethods } from "../_components/tip-button";
 import { supabase } from "../../lib/supabase";
 import { trackAnalyticsEvent } from "../../lib/analytics";
-import { upcomingGigOccurrences } from "../../lib/gigSchedule";
+import { upcomingGigOccurrences, isTonightOccurrence } from "../../lib/gigSchedule";
 
 type ArtistProfile = {
   artist_slug: string;
@@ -170,6 +170,7 @@ export default function DynamicArtistPage() {
 
   const upcomingOccurrences = upcomingGigOccurrences(gigs, now);
   const nextOccurrence = upcomingOccurrences[0] || null;
+  const tonight = isTonightOccurrence(nextOccurrence, now);
 
   function trackTip() {
     trackAnalyticsEvent({
@@ -207,9 +208,9 @@ export default function DynamicArtistPage() {
       <div className="overlay" style={{ position: "relative", zIndex: 1 }}>
         <div className="container">
           <div className="hero">
-            <h1 className="title">Request tonight&apos;s songs.</h1>
+            <h1 className="title">{tonight ? "Request tonight’s songs." : nextOccurrence ? "Help build the next show’s setlist." : "Suggest songs for future shows."}</h1>
 
-            <p className="tagline">Influence tomorrow&apos;s setlist.</p>
+            <p className="tagline">{tonight ? "Influence tomorrow’s setlist." : nextOccurrence ? "Request songs for the upcoming performance." : "Help shape what the artist plays next."}</p>
 
             <div
               className="event-card"
@@ -243,13 +244,13 @@ export default function DynamicArtistPage() {
   className="btn"
   href={
     nextOccurrence
-      ? `/${artist.artist_slug}/request-song?gig=${
+      ? `/${artist.artist_slug}/request-song?type=${tonight ? "tonight" : "future"}&gig=${
           nextOccurrence.gig.id
         }&occurrence=${nextOccurrence.occurrenceDate}`
-      : `/${artist.artist_slug}/request-song`
+      : `/${artist.artist_slug}/request-song?type=future`
   }
 >
-  Request a Song
+  {tonight ? "Request a Song" : nextOccurrence ? "Request Songs for This Gig" : "Suggest a Song"}
 </Link>
 )}
 
@@ -359,7 +360,7 @@ export default function DynamicArtistPage() {
           {occurrence.gig.allow_requests !== false ? (
             <Link
   className="btn secondary"
-  href={`/${artist.artist_slug}/request-song?type=${occurrence.isPlaying ? "tonight" : "future"}&gig=${
+  href={`/${artist.artist_slug}/request-song?type=${isTonightOccurrence(occurrence, now) ? "tonight" : "future"}&gig=${
     occurrence.gig.id
   }&occurrence=${occurrence.occurrenceDate}`}
 >
