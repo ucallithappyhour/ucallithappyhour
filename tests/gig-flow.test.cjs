@@ -208,3 +208,29 @@ test('direct song request for a skipped occurrence is rejected before inserting 
   assert.equal((await e.post(requestBody)).status,400);
   assert.equal(e.calls.length,1);
 });
+
+
+test('tonight includes same-day pre-show and overnight live, but excludes future dates', () => {
+  const now = new Date('2026-11-10T16:00:00Z');
+  assert.equal(schedule.isTonightOccurrence(at(shows, now)[0], now), true);
+  const tomorrow = {...shows[0], gig_date:'2026-11-11'};
+  assert.equal(schedule.isTonightOccurrence(at([tomorrow], now)[0], now), false);
+  assert.equal(schedule.isTonightOccurrence(null, now), false);
+  const midnight = new Date('2026-11-11T05:30:00Z');
+  assert.equal(schedule.isTonightOccurrence(at([gig(1,'22:00','02:00')],midnight)[0],midnight),true);
+});
+test('a direct tonight request cannot target a future gig', async () => {
+  const future = {...activeGig,gig_date:'2026-11-12'};
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',[future])]);
+  assert.equal((await e.post({...requestBody,gig_id:null,occurrence_date:null})).status,400);
+  assert.equal(e.calls.length,1);
+});
+test('explicit future gig cannot be submitted as tonight, but future request works', async () => {
+  const future={...activeGig,gig_date:'2026-11-12'};
+  const body={...requestBody,occurrence_date:'2026-11-12'};
+  const e=endpoint('app/api/song-request/route.ts',[row('gigs',future)]);
+  assert.equal((await e.post(body)).status,400);
+  assert.equal(e.calls.length,1);
+  const allowed=endpoint('app/api/song-request/route.ts',[row('gigs',future),row('gig_occurrences',{status:'active',archive_at:null}),row('song_requests',null)]);
+  assert.equal((await allowed.post({...body,request_type:'future'})).status,200);
+});
