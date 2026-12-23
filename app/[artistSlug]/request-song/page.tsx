@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import TipButton, { useTipMethods } from "../../_components/tip-button";
 import { supabase } from "../../../lib/supabase";
 import { trackAnalyticsEvent } from "../../../lib/analytics";
+import { upcomingGigOccurrences, isScheduledOccurrence, isTonightOccurrence } from "../../../lib/gigSchedule";
 
 type Song = {
   title: string;
@@ -24,11 +25,15 @@ export default function DynamicRequestSongPage() {
   const artistSlug = String(params.artistSlug || "");
   const methods = useTipMethods(artistSlug);
   const requestTypeFromUrl = searchParams.get("type");
-  const gigIdFromUrl = searchParams.get("gig");
-  const occurrenceDateFromUrl = searchParams.get("occurrence");
-
-  const isGigFutureRequest =
-    requestTypeFromUrl === "future" && Boolean(gigIdFromUrl);
+  const requestedGigId = searchParams.get("gig");
+  const requestedOccurrenceDate = searchParams.get("occurrence");
+  const [requestContext, setRequestContext] = useState<{
+    type: "tonight" | "future"; gigId: string | null; occurrenceDate: string | null; error?: string;
+  } | null>(null);
+  const gigIdFromUrl = requestContext?.gigId || null;
+  const occurrenceDateFromUrl = requestContext?.occurrenceDate || null;
+  const isFutureRequest = requestContext?.type !== "tonight";
+  const isGigFutureRequest = isFutureRequest && Boolean(gigIdFromUrl);
 
   const [artist, setArtist] = useState<Artist | null>(null);
   const [query, setQuery] = useState("");
@@ -36,7 +41,7 @@ export default function DynamicRequestSongPage() {
   const [songsLoading, setSongsLoading] = useState(true);
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
   const [mode, setMode] = useState<"tonight" | "future">(
-    requestTypeFromUrl === "future" ? "future" : "tonight"
+    "future"
   );
   const [futureTitle, setFutureTitle] = useState("");
   const [futureArtist, setFutureArtist] = useState("");
@@ -62,6 +67,39 @@ const [audienceSaved, setAudienceSaved] = useState(false);
   useEffect(() => {
     async function loadArtistAndSongs() {
       setSongsLoading(true);
+      setRequestContext(null);
+      const now = new Date();
+      const { data: gigData, error: gigError } = await supabase
+        .from("gigs")
+        .select("id, gig_date, start_time, end_time, recurring_type, excluded_dates, allow_requests")
+        .eq("artist_slug", artistSlug);
+      const gigs = gigData || [];
+      const explicitGig = requestedGigId ? gigs.find(gig => String(gig.id) === requestedGigId) : null;
+      const selected = requestedGigId
+        ? explicitGig && requestedOccurrenceDate && isScheduledOccurrence(explicitGig, requestedOccurrenceDate)
+          ? upcomingGigOccurrences([{ ...explicitGig, gig_date: requestedOccurrenceDate, recurring_type: "One-Time" }], now, 1)[0]
+          : explicitGig && !requestedOccurrenceDate
+            ? upcomingGigOccurrences([explicitGig], now, 1)[0]
+            : null
+        : requestTypeFromUrl === "future" ? null : upcomingGigOccurrences(gigs, now, 1)[0];
+      const type = requestTypeFromUrl !== "future" && isTonightOccurrence(selected, now) ? "tonight" : "future";
+      const context = {
+        type: type as "tonight" | "future",
+        gigId: selected ? String(selected.gig.id) : null,
+        occurrenceDate: selected?.occurrenceDate || null,
+        error: gigError ? "Could not load the artist’s schedule. Please try again."
+          : requestedGigId && !selected ? "This performance is no longer available. Return to the artist page for the next show."
+          : selected?.gig.allow_requests === false ? "Requests are disabled for this performance." : undefined
+      };
+      setRequestContext(context);
+      setMode(context.type);
+      setSelectedSong(null);
+      trackAnalyticsEvent({
+        artist_slug: artistSlug,
+        event_type: "request_page_view",
+        gig_id: context.gigId ? Number(context.gigId) : null,
+        occurrence_date: context.occurrenceDate
+      });
 
       const { data: artistData } = await supabase
         .from("artists")
@@ -92,21 +130,8 @@ const [audienceSaved, setAudienceSaved] = useState(false);
 
     if (artistSlug) {
       loadArtistAndSongs();
-      trackAnalyticsEvent({
-        artist_slug: artistSlug,
-        event_type: "request_page_view",
-        gig_id: gigIdFromUrl ? Number(gigIdFromUrl) : null,
-        occurrence_date: occurrenceDateFromUrl || null
-      });
     }
-  }, [artistSlug, gigIdFromUrl, occurrenceDateFromUrl]);
-
-  useEffect(() => {
-    if (requestTypeFromUrl === "future") {
-      setMode("future");
-      setSelectedSong(null);
-    }
-  }, [requestTypeFromUrl]);
+  }, [artistSlug, requestedGigId, requestedOccurrenceDate, requestTypeFromUrl]);
 
   const matches = useMemo(() => {
     const normalize = (text: string) =>
@@ -129,7 +154,7 @@ const [audienceSaved, setAudienceSaved] = useState(false);
 
   function resetToCatalog() {
     setSelectedSong(null);
-    setMode(requestTypeFromUrl === "future" ? "future" : "tonight");
+    setMode(requestContext?.type || "future");
     setFutureTitle("");
     setFutureArtist("");
     setName("");
@@ -368,6 +393,14 @@ setSuccessMode(mode);
   setLoading(false);
 }
 }
+  if (!requestContext || requestContext.error) {
+    return (
+      <main style={{ minHeight: "100vh", padding: 24, background: "#000", color: "#fff" }}>
+        <p>{requestContext?.error || "Loading artist schedule..."}</p>
+        <Link href={`/${artistSlug}`}>Back to artist</Link>
+      </main>
+    );
+  }
   return (
     <main
       style={{
@@ -419,7 +452,7 @@ setSuccessMode(mode);
         >
           {isGigFutureRequest
             ? "Help build this show's setlist."
-            : "Request tonight's songs."}
+            : isFutureRequest ? "Suggest songs for future shows." : "Request tonight's songs."}
         </h1>
 
         <p
@@ -432,7 +465,7 @@ setSuccessMode(mode);
         >
           {isGigFutureRequest
             ? "Suggest songs for this upcoming performance."
-            : "Search by song or artist."}
+            : isFutureRequest ? "Search the catalog to suggest a song for a future show." : "Search by song or artist."}
         </p>
 
         <input
@@ -469,7 +502,7 @@ setSuccessMode(mode);
                 <button
                   key={`${song.title}-${song.artist}`}
                   onClick={() =>
-                    isGigFutureRequest
+                    isFutureRequest
                       ? (setSelectedSong(song),
                         setMode("future"),
                         setFutureTitle(song.title),
