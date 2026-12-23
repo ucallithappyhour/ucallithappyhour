@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { upcomingGigOccurrences, isScheduledOccurrence } from "../../../lib/gigSchedule";
+import { upcomingGigOccurrences, isScheduledOccurrence, isTonightOccurrence } from "../../../lib/gigSchedule";
 
 const supabase = createClient(
   "https://xrrowiwkhbfvvnsepgjk.supabase.co",
@@ -50,8 +50,9 @@ export async function POST(request: Request) {
         .select("id, gig_date, start_time, end_time, recurring_type, excluded_dates, allow_requests")
         .eq("artist_slug", artist_slug);
       if (error) return NextResponse.json({ error: "Could not load performances." }, { status: 500 });
-      const selected = upcomingGigOccurrences(gigs || [], new Date(), 1)[0];
-      if (!selected) return NextResponse.json({ error: "No upcoming performance is available. Please suggest a song for a future show." }, { status: 400 });
+      const now = new Date();
+      const selected = upcomingGigOccurrences(gigs || [], now, 1)[0];
+      if (!selected || !isTonightOccurrence(selected, now)) return NextResponse.json({ error: "No performance is scheduled for tonight. Please suggest a song for a future show." }, { status: 400 });
       resolvedGigId = selected.gig.id;
       resolvedOccurrenceDate = selected.occurrenceDate;
     }
@@ -68,10 +69,17 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "That date is not scheduled for this performance." }, { status: 400 });
       }
       if (gig.allow_requests === false) return NextResponse.json({ error: "Requests are disabled for this performance." }, { status: 403 });
-      if (resolvedOccurrenceDate && upcomingGigOccurrences([{
-        ...gig, gig_date: resolvedOccurrenceDate, recurring_type: "One-Time"
-      }], new Date(), 1).length === 0) {
-        return NextResponse.json({ error: "This performance has ended. Please return to the artist page for the next show." }, { status: 400 });
+      if (resolvedOccurrenceDate) {
+        const now = new Date();
+        const occurrence = upcomingGigOccurrences([{
+          ...gig, gig_date: resolvedOccurrenceDate, recurring_type: "One-Time"
+        }], now, 1)[0];
+        if (!occurrence) {
+          return NextResponse.json({ error: "This performance has ended. Please return to the artist page for the next show." }, { status: 400 });
+        }
+        if (resolvedRequestType === "tonight" && !isTonightOccurrence(occurrence, now)) {
+          return NextResponse.json({ error: "This is a future performance. Please return to the artist page and request songs for that gig." }, { status: 400 });
+        }
       }
     }
 
