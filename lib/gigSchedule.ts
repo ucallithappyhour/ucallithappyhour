@@ -110,3 +110,8 @@ export function validExcludedDates(gigDate: string, recurringType: string, dates
   const gig = {gig_date: gigDate, recurring_type: recurringType, start_time: null, end_time: null};
   return [...new Set(dates)].filter(date => isScheduledOccurrence(gig, date)).sort();
 }
+
+/** Tonight means an unexpired show dated today, or a live show crossing midnight. */
+export function isTonightOccurrence(occurrence: GigOccurrence<ScheduledGig> | null | undefined, now = new Date()): boolean {
+  return Boolean(occurrence && (occurrence.isPlaying || occurrence.occurrenceDate === easternDateKey(now)));
+}
