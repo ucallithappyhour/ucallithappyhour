@@ -85,6 +85,351 @@ function getEasternDateKey(date = new Date()) {
   });
 }
 
+
+const HECKLER_GROUPS = [
+  {
+    "category": "General heckles",
+    "lines": [
+      [
+        "You suck!",
+        "That's a pretty committed review from someone still sitting in the front row."
+      ],
+      [
+        "Get off the stage!",
+        "As soon as my guitar learns to carry itself, we're out of here."
+      ],
+      [
+        "Boooo!",
+        "Thank you. It's always good to have a ghost in the audience."
+      ],
+      [
+        "You're not funny!",
+        "Perfect. That means the cover charge didn't include comedy."
+      ],
+      [
+        "Who hired you?",
+        "The same person who let you in. Nobody's perfect."
+      ],
+      [
+        "Don't quit your day job!",
+        "I won't. But apparently my night job has a performance review."
+      ],
+      [
+        "I've heard better!",
+        "So have I. That's why I'm covering their songs."
+      ],
+      [
+        "You're terrible!",
+        "Thanks for sticking around to see if I improve."
+      ],
+      [
+        "Is this your first gig?",
+        "It's my first one with live customer support."
+      ],
+      [
+        "Nobody likes you!",
+        "Then this is an impressively well-attended meeting."
+      ]
+    ]
+  },
+  {
+    "category": "Song requests",
+    "lines": [
+      [
+        "Play Free Bird!",
+        "Certainly. How much time did you leave yourself on the parking meter?"
+      ],
+      [
+        "Play something we know!",
+        "Deal. I'll play the song and you handle the parts I forget."
+      ],
+      [
+        "Play my request already!",
+        "It's in the queue. Even rock and roll has a waiting room."
+      ],
+      [
+        "You don't know that song?",
+        "Not yet. I do know the expression I make while pretending to."
+      ],
+      [
+        "Play something newer!",
+        "I'll just dust off this guitar and update its software."
+      ],
+      [
+        "Play something older!",
+        "Absolutely. My setlist just qualified for historic preservation."
+      ],
+      [
+        "Play that one again!",
+        "An encore already? My guitar hasn't even taken its coat off."
+      ],
+      [
+        "Can you play anything good?",
+        "Sure. That's the premium setting. Let me find the switch."
+      ],
+      [
+        "I said play country!",
+        "Give me one chorus to find my imaginary pickup truck."
+      ],
+      [
+        "Can I sing with you?",
+        "Of course we can both sing. The question is whether the microphone agrees."
+      ]
+    ]
+  },
+  {
+    "category": "Music critics",
+    "lines": [
+      [
+        "You're out of tune!",
+        "That's not out of tune. It's a limited-edition key."
+      ],
+      [
+        "You missed a note!",
+        "I'm saving it for the encore."
+      ],
+      [
+        "You're playing it wrong!",
+        "You're hearing tonight's director's cut."
+      ],
+      [
+        "The original is better!",
+        "Absolutely. They had a producer; I've got a folding chair."
+      ],
+      [
+        "I can play it better!",
+        "And yet I got the chair with the microphone."
+      ],
+      [
+        "You need a real drummer!",
+        "I tried that. They said I needed a real guitarist."
+      ],
+      [
+        "Your guitar is louder than you!",
+        "It's got a lot to say. We haven't worked out who gets top billing."
+      ],
+      [
+        "Can you actually sing?",
+        "I'm about to submit another piece of evidence."
+      ],
+      [
+        "That's the wrong chord!",
+        "It's the right chord in the wrong neighborhood."
+      ],
+      [
+        "Why do all your songs sound the same?",
+        "It's called branding. The record companies charge extra for it."
+      ]
+    ]
+  },
+  {
+    "category": "Interruptions",
+    "lines": [
+      [
+        "HEY! HEY!",
+        "I heard you the first time, but I admire the remix."
+      ],
+      [
+        "Tell a joke!",
+        "I'd hate to compete with the free entertainment at your table."
+      ],
+      [
+        "Stop talking and play!",
+        "Fair. My guitar has been trying to get a word in, too."
+      ],
+      [
+        "Talk louder!",
+        "Of course. This next announcement is available in stadium mode."
+      ],
+      [
+        "I can't hear you!",
+        "I'll turn up a little. Let me know when the napkins start vibrating."
+      ],
+      [
+        "Turn it down!",
+        "Absolutely. I'll switch from concert mode to dinner conversation mode."
+      ],
+      [
+        "Hey, look over here!",
+        "Congratulations, you've successfully requested eye contact."
+      ],
+      [
+        "We want karaoke!",
+        "A bold proposal. My guitar would like to negotiate its contract first."
+      ],
+      [
+        "Let's hear some applause!",
+        "I like the initiative. I'm promoting you to Minister of Clapping."
+      ],
+      [
+        "I wasn't talking to you!",
+        "No problem. My microphone is famously nosy."
+      ]
+    ]
+  },
+  {
+    "category": "Tips, breaks & encores",
+    "lines": [
+      [
+        "Play for free!",
+        "The music is free. The strings are in a very complicated relationship with money."
+      ],
+      [
+        "Why do you have a tip jar?",
+        "My guitar has expenses and refuses to get a second job."
+      ],
+      [
+        "I'll tip you if you stop!",
+        "Finally, a business model for silent musicians."
+      ],
+      [
+        "Do you take requests for a dollar?",
+        "Sure. A dollar gets your request a very encouraging nod."
+      ],
+      [
+        "When are you taking a break?",
+        "When my guitar starts requesting a different guitarist."
+      ],
+      [
+        "Play one more!",
+        "One more? That's how every three-hour gig turns into a residency."
+      ],
+      [
+        "Is it over yet?",
+        "Almost. We're waiting for my guitar to sign the release forms."
+      ],
+      [
+        "I want a refund!",
+        "Let me know what you paid me and I'll alert my imaginary finance department."
+      ],
+      [
+        "You should pay us to listen!",
+        "That budget got spent on the deluxe three-legged stool."
+      ],
+      [
+        "What time do you finish?",
+        "Officially, on the last note. Emotionally, around the second encore."
+      ]
+    ]
+  }
+] as const;
+
+const HECKLER_COMEBACKS = HECKLER_GROUPS.flatMap((group) =>
+  group.lines.map(([heckle, reply]) => ({ category: group.category, heckle, reply }))
+);
+
+function HecklerComebacks() {
+  const [category, setCategory] = useState("All situations");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const matches = HECKLER_COMEBACKS.filter(
+    (line) => category === "All situations" || line.category === category
+  );
+  const selected = matches[selectedIndex] || matches[0];
+
+  function shuffle() {
+    if (matches.length < 2) return;
+    setSelectedIndex((current) => {
+      const next = Math.floor(Math.random() * (matches.length - 1));
+      return next >= current ? next + 1 : next;
+    });
+  }
+
+  return (
+    <details
+      id="heckler-comebacks"
+      style={{
+        marginTop: 24,
+        padding: 16,
+        background: "#181818",
+        border: "1px solid #665128",
+        borderRadius: 12
+      }}
+    >
+      <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 18, color: "#ffd84d" }}>
+        🎤 Heckler Comebacks ({HECKLER_COMEBACKS.length})
+      </summary>
+
+      <p style={{ margin: "12px 0", opacity: 0.85 }}>
+        A little stage banter for when the crowd gets chatty.
+      </p>
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+        <label htmlFor="heckler-category" style={{ fontWeight: 700 }}>Situation</label>
+        <select
+          id="heckler-category"
+          value={category}
+          onChange={(event) => {
+            setCategory(event.target.value);
+            setSelectedIndex(0);
+          }}
+          style={{
+            maxWidth: "100%",
+            padding: "10px 12px",
+            background: "#101010",
+            color: "#fff",
+            border: "1px solid #555",
+            borderRadius: 8,
+            fontSize: 16
+          }}
+        >
+          <option value="All situations">All situations</option>
+          {HECKLER_GROUPS.map((group) => (
+            <option key={group.category} value={group.category}>{group.category}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={shuffle}
+          style={{
+            padding: "11px 16px",
+            background: "#ffd84d",
+            color: "#000",
+            border: 0,
+            borderRadius: 8,
+            fontWeight: 700,
+            fontSize: 16,
+            cursor: "pointer"
+          }}
+        >
+          Shuffle comeback
+        </button>
+      </div>
+
+      <div
+        aria-live="polite"
+        style={{
+          margin: "14px 0",
+          padding: 16,
+          background: "#101010",
+          borderLeft: "4px solid #ffd84d",
+          borderRadius: 8
+        }}
+      >
+        <p style={{ margin: "0 0 8px", color: "#ccc", fontSize: 15 }}>
+          Heckler: “{selected.heckle}”
+        </p>
+        <p style={{ margin: 0, fontSize: 20, fontWeight: 700, lineHeight: 1.45 }}>
+          “{selected.reply}”
+        </p>
+      </div>
+
+      <details>
+        <summary style={{ cursor: "pointer", padding: "8px 0", fontWeight: 700 }}>
+          Browse {category === "All situations" ? "all " : ""}{matches.length} comebacks
+        </summary>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {matches.map((line) => (
+            <li key={line.heckle} style={{ padding: "12px 0", borderTop: "1px solid #333" }}>
+              <div style={{ color: "#ccc", fontSize: 14 }}>Heckler: “{line.heckle}”</div>
+              <div style={{ marginTop: 5, lineHeight: 1.5, fontWeight: 600 }}>“{line.reply}”</div>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </details>
+  );
+}
+
 export default function DashboardPage() {
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [playlistSongs, setPlaylistSongs] = useState<PlaylistSong[]>([]);
@@ -1309,6 +1654,8 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {artist && <HecklerComebacks />}
 
       {loading ? (
         <section
