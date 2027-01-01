@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import GigRecurrence from "../../components/GigRecurrence";
 import SkipGigDates from "../../components/SkipGigDates";
-import { upcomingGigOccurrences, validExcludedDates } from "../../lib/gigSchedule";
+import { upcomingGigOccurrences, recurrenceError, validExcludedDates } from "../../lib/gigSchedule";
 import { setupPayment, tipUrl } from "../../lib/tipMethods";
 
 const ADMIN_EMAIL = "u.call.it.happy.hour@gmail.com";
@@ -473,6 +474,8 @@ async function deletePaymentMethod(id: number | null) {
       return;
     }
 
+    const scheduleError = recurrenceError(newGig.gig_date, newGig.recurring_type);
+    if (scheduleError) { setMessage(scheduleError); return; }
     setMessage("Saving gig...");
 
     const { error } = await supabase.from("gigs").insert({
@@ -530,6 +533,8 @@ async function deletePaymentMethod(id: number | null) {
         return;
       }
 
+      const scheduleError = recurrenceError(newGig.gig_date, newGig.recurring_type);
+      if (scheduleError) { setMessage(scheduleError); return; }
       setMessage("Updating gig...");
 
       const { error } = await supabase
@@ -1270,17 +1275,7 @@ const visibleGigs = gigs
     }
   />
 
-  <label>Recurring Type</label>
-  <select
-    value={newGig.recurring_type}
-    onChange={(e) =>
-      updateGigField("recurring_type", e.target.value)
-    }
-  >
-    <option value="One-Time">One-Time</option>
-    <option value="Weekly">Weekly</option>
-    <option value="Monthly">Monthly</option>
-  </select>
+  <GigRecurrence gigDate={newGig.gig_date} value={newGig.recurring_type} onChange={value => updateGigField("recurring_type", value)} />
 
   <SkipGigDates gigDate={newGig.gig_date} recurringType={newGig.recurring_type}
     dates={newGig.excluded_dates} onChange={dates => setNewGig(prev => ({...prev, excluded_dates: dates}))} />

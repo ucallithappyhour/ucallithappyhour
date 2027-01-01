@@ -234,3 +234,47 @@ test('explicit future gig cannot be submitted as tonight, but future request wor
   const allowed=endpoint('app/api/song-request/route.ts',[row('gigs',future),row('gig_occurrences',{status:'active',archive_at:null}),row('song_requests',null)]);
   assert.equal((await allowed.post({...body,request_type:'future'})).status,200);
 });
+
+test('every other Wednesday preserves the original two-week cadence', () => {
+  const g = gig(1,'17:00','19:00',{gig_date:'2027-01-06',recurring_type:'Every Other Week'});
+  assert.equal(at([g],'2027-01-05T12:00:00Z',3).map(x=>x.occurrenceDate).join(','),'2027-01-06,2027-01-20,2027-02-03');
+  assert.equal(schedule.isScheduledOccurrence(g,'2027-01-13'),false);
+  assert.equal(schedule.isScheduledOccurrence(g,'2027-01-20'),true);
+});
+test('first Saturday, third Friday, last Sunday and custom frequency', () => {
+  for (const [anchor,rule,expected] of [
+    ['2027-01-02','Monthly: First Saturday','2027-01-02,2027-02-06,2027-03-06'],
+    ['2027-01-15','Monthly: Third Friday','2027-01-15,2027-02-19,2027-03-19'],
+    ['2027-01-31','Monthly: Last Sunday','2027-01-31,2027-02-28,2027-03-28'],
+    ['2027-01-06','Every 3 weeks','2027-01-06,2027-01-27,2027-02-17'],
+    ['2027-01-31','Every 2 months','2027-01-31,2027-03-31,2027-05-31']
+  ]) {
+    const g = gig(1,'17:00','19:00',{gig_date:anchor,recurring_type:rule});
+    const dates = at([g],'2027-01-01T12:00:00Z',3).map(x=>x.occurrenceDate);
+    assert.equal(dates.join(','),expected);
+    assert.ok(dates.every(d=>schedule.isScheduledOccurrence(g,d)));
+    assert.equal(schedule.recurrenceError(anchor,rule),'');
+  }
+});
+test('end date is inclusive; exceptions skip and restoring keeps the cadence', () => {
+  const g = gig(1,'17:00','19:00',{gig_date:'2027-01-02',recurring_type:'Monthly: First Saturday · Ends 2027-03-06',excluded_dates:['2027-02-06']});
+  assert.equal(at([g],'2027-01-01T12:00:00Z',4).map(x=>x.occurrenceDate).join(','),'2027-01-02,2027-03-06');
+  assert.equal(schedule.isScheduledOccurrence(g,'2027-02-06'),false);
+  assert.equal(schedule.isScheduledOccurrence(g,'2027-04-03'),false);
+  assert.equal(at([{...g,excluded_dates:[]}],'2027-01-01T12:00:00Z',4).map(x=>x.occurrenceDate).join(','),'2027-01-02,2027-02-06,2027-03-06');
+  assert.equal(schedule.validExcludedDates(g.gig_date,g.recurring_type,['2027-02-06','2027-02-13','2027-04-03']).join(','),'2027-02-06');
+  assert.ok(schedule.recurrenceError('2027-01-09','Monthly: First Saturday'));
+  assert.ok(schedule.recurrenceError('2027-01-02','Weekly · Ends 2027-01-01'));
+  assert.equal(at([g],'2027-04-03T12:00:00Z').length,0);
+});
+
+test('song requests honor the new cadence and end date', async () => {
+  const recurring={...activeGig,gig_date:'2026-11-03',recurring_type:'Every Other Week · Ends 2026-11-17'};
+  for (const date of ['2026-11-10','2026-12-01']) {
+    const denied=endpoint('app/api/song-request/route.ts',[row('gigs',recurring)]);
+    assert.equal((await denied.post({...requestBody,occurrence_date:date,request_type:'future'})).status,400);
+    assert.equal(denied.calls.length,1);
+  }
+  const allowed=endpoint('app/api/song-request/route.ts',[row('gigs',recurring),row('gig_occurrences',{status:'active',archive_at:null}),row('song_requests',null)]);
+  assert.equal((await allowed.post({...requestBody,occurrence_date:'2026-11-17',request_type:'future'})).status,200);
+});

@@ -2,6 +2,57 @@
 export const GIG_TIME_ZONE = "America/New_York";
 const DAY = 86_400_000;
 
+
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const ORDINALS = ["First", "Second", "Third", "Fourth", "Last"];
+export function splitRecurrence(value: string | null) {
+  const [pattern, end = ""] = (value || "One-Time").split(" · Ends ");
+  return {pattern, end};
+}
+export function joinRecurrence(pattern: string, end: string) {
+  return pattern !== "One-Time" && end ? pattern + " · Ends " + end : pattern;
+}
+function parseDate(date: string | null): number {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const n = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(n) && new Date(n).toISOString().slice(0, 10) === date ? n : NaN;
+}
+function recurrenceRule(value: string | null) {
+  const {pattern, end} = splitRecurrence(value);
+  const ordinal = /^Monthly: (First|Second|Third|Fourth|Last) (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/.exec(pattern);
+  const custom = /^Every ([1-9][0-9]?) (weeks|months)$/.exec(pattern);
+  if (ordinal) return {kind: "month" as const, interval: 1, ordinal: ORDINALS.indexOf(ordinal[1]), weekday: WEEKDAYS.indexOf(ordinal[2]), end};
+  if (pattern === "Every Other Week") return {kind: "week" as const, interval: 2, ordinal: -1, weekday: -1, end};
+  if (custom && Number(custom[1]) <= 52) return {kind: custom[2] === "weeks" ? "week" as const : "month" as const, interval: Number(custom[1]), ordinal: -1, weekday: -1, end};
+  return {kind: pattern === "Weekly" ? "week" as const : pattern === "Monthly" ? "month" as const : "once" as const, interval: 1, ordinal: -1, weekday: -1, end};
+}
+export function isRecurring(value: string | null) {
+  return recurrenceRule(value).kind !== "once";
+}
+function monthDistance(a: Date, b: Date) {
+  return (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+}
+function occurrenceDay(anchor: number, rule: ReturnType<typeof recurrenceRule>, index: number) {
+  if (rule.kind === "week") return anchor + index * rule.interval * 7 * DAY;
+  if (rule.kind === "once") return anchor;
+  const original = new Date(anchor);
+  const year = original.getUTCFullYear(), month = original.getUTCMonth() + index * rule.interval;
+  const last = new Date(Date.UTC(year, month + 1, 0));
+  let date = Math.min(original.getUTCDate(), last.getUTCDate());
+  if (rule.ordinal === 4) date = last.getUTCDate() - (last.getUTCDay() - rule.weekday + 7) % 7;
+  else if (rule.ordinal >= 0) date = 1 + (rule.weekday - new Date(Date.UTC(year, month, 1)).getUTCDay() + 7) % 7 + 7 * rule.ordinal;
+  return Date.UTC(year, month, date);
+}
+export function recurrenceError(gigDate: string, recurringType: string): string {
+  const anchor = parseDate(gigDate);
+  if (!Number.isFinite(anchor)) return "Choose a valid first gig date.";
+  const rule = recurrenceRule(recurringType);
+  if (rule.kind === "once" && splitRecurrence(recurringType).pattern !== "One-Time") return "Choose a valid recurrence.";
+  if (rule.ordinal >= 0 && occurrenceDay(anchor, rule, 0) !== anchor) return "The first gig date must match the selected monthly weekday.";
+  if (rule.end && (!Number.isFinite(parseDate(rule.end)) || parseDate(rule.end) < anchor)) return "The series end date must be on or after the first gig date.";
+  return "";
+}
+
 export type ScheduledGig = {
   gig_date: string | null;
   start_time: string | null;
@@ -49,25 +100,20 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
     if (!gig.gig_date || !/^\d{4}-\d{2}-\d{2}$/.test(gig.gig_date)) continue;
     const anchor = Date.parse(`${gig.gig_date}T00:00:00Z`);
     if (!Number.isFinite(anchor) || new Date(anchor).toISOString().slice(0, 10) !== gig.gig_date) continue;
-    const recurrence = (gig.recurring_type || "").trim().toLowerCase();
-    const weekly = recurrence.includes("week");
-    const monthly = recurrence.includes("month");
+    const rule = recurrenceRule(gig.recurring_type);
     const original = new Date(anchor);
     const reference = new Date(earliest);
-    let index = weekly ? Math.max(0, Math.floor((earliest - anchor) / (7 * DAY)))
-      : monthly ? Math.max(0, (reference.getUTCFullYear() - original.getUTCFullYear()) * 12
-        + reference.getUTCMonth() - original.getUTCMonth()) : 0;
+    const until = rule.end ? parseDate(rule.end) : Infinity;
+    if (Number.isNaN(until)) continue;
+    let index = rule.kind === "week" ? Math.max(0, Math.floor((earliest - anchor) / (7 * DAY * rule.interval)))
+      : rule.kind === "month" ? Math.max(0, Math.floor(monthDistance(original, reference) / rule.interval)) : 0;
     let added = 0;
     const excluded = new Set(gig.excluded_dates ?? []);
     // At most the previous occurrence can have expired; allow an extra step.
     for (let attempts = 0; attempts < countPerGig + 3 + excluded.size; attempts++, index++) {
-      let day = anchor;
-      if (weekly) day += index * 7 * DAY;
-      if (monthly) {
-        const month = original.getUTCMonth() + index;
-        const lastDay = new Date(Date.UTC(original.getUTCFullYear(), month + 1, 0)).getUTCDate();
-        day = Date.UTC(original.getUTCFullYear(), month, Math.min(original.getUTCDate(), lastDay));
-      }
+      const day = occurrenceDay(anchor, rule, index);
+      if (day > until) break;
+      if (day < anchor) continue;
       const startOffset = timeOffset(gig.start_time);
       const endOffset = timeOffset(gig.end_time);
       const start = day + (startOffset ?? 0);
@@ -80,7 +126,7 @@ export function upcomingGigOccurrences<T extends ScheduledGig>(
           isPlaying: startOffset !== null && start <= clock && clock < end, start});
         added++;
       }
-      if ((!weekly && !monthly) || added >= countPerGig) break;
+      if (rule.kind === "once" || added >= countPerGig) break;
     }
   }
   return result.sort((a, b) => Number(b.isPlaying) - Number(a.isPlaying)
@@ -95,18 +141,19 @@ export function isScheduledOccurrence(gig: ScheduledGig, date: string): boolean 
   const anchor = new Date(`${gig.gig_date}T00:00:00Z`);
   if (!Number.isFinite(target.getTime()) || !Number.isFinite(anchor.getTime())
     || target.toISOString().slice(0, 10) !== date || target < anchor) return false;
-  const recurrence = (gig.recurring_type || "").trim().toLowerCase();
-  if (recurrence.includes("week")) return (target.getTime() - anchor.getTime()) % (7 * DAY) === 0;
-  if (recurrence.includes("month")) {
-    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-    return target.getUTCDate() === Math.min(anchor.getUTCDate(), lastDay);
+  const rule = recurrenceRule(gig.recurring_type);
+  if (rule.end && (!Number.isFinite(parseDate(rule.end)) || target.getTime() > parseDate(rule.end))) return false;
+  if (rule.kind === "week") return (target.getTime() - anchor.getTime()) % (7 * DAY * rule.interval) === 0;
+  if (rule.kind === "month") {
+    const months = monthDistance(anchor, target);
+    return months % rule.interval === 0 && occurrenceDay(anchor.getTime(), rule, months / rule.interval) === target.getTime();
   }
   return date === gig.gig_date;
 }
 
 /** Retain only dates that match the series, including after recurrence edits. */
 export function validExcludedDates(gigDate: string, recurringType: string, dates: string[]): string[] {
-  if (!/week|month/i.test(recurringType)) return [];
+  if (!isRecurring(recurringType)) return [];
   const gig = {gig_date: gigDate, recurring_type: recurringType, start_time: null, end_time: null};
   return [...new Set(dates)].filter(date => isScheduledOccurrence(gig, date)).sort();
 }

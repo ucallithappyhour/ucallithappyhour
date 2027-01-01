@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import GigRecurrence from "../../../components/GigRecurrence";
 import SkipGigDates from "../../../components/SkipGigDates";
-import { validExcludedDates } from "../../../lib/gigSchedule";
+import { recurrenceError, validExcludedDates } from "../../../lib/gigSchedule";
 import { supabase } from "../../../lib/supabase";
 
 type Artist = {
@@ -119,6 +120,9 @@ export default function GigsPage() {
       setMessage("Venue name is required.");
       return;
     }
+
+    const scheduleError = recurrenceError(gigDate, recurringType);
+    if (scheduleError) { setMessage(scheduleError); return; }
 
     if (editingGigId) {
       const { error } = await supabase
@@ -268,15 +272,7 @@ export default function GigsPage() {
                 onChange={(e) => setEndTime(e.target.value)}
               />
 
-              <label>Recurring Type</label>
-              <select
-                value={recurringType}
-                onChange={(e) => setRecurringType(e.target.value)}
-              >
-                <option>One-Time</option>
-                <option>Weekly</option>
-                <option>Monthly</option>
-              </select>
+              <GigRecurrence gigDate={gigDate} value={recurringType} onChange={setRecurringType} />
 
               <SkipGigDates gigDate={gigDate} recurringType={recurringType} dates={excludedDates} onChange={setExcludedDates} />
 

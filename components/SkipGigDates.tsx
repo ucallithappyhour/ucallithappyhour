@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { validExcludedDates } from "../lib/gigSchedule";
+import { isRecurring, validExcludedDates } from "../lib/gigSchedule";
 
 type Props = {
   gigDate: string;
@@ -14,7 +14,7 @@ export default function SkipGigDates({ gigDate, recurringType, dates, onChange }
   const id = useId();
   const [date, setDate] = useState("");
   const [error, setError] = useState("");
-  if (!/week|month/i.test(recurringType)) return null;
+  if (!isRecurring(recurringType)) return null;
   const canSkip = validExcludedDates(gigDate, recurringType, [date]).length > 0 && !dates.includes(date);
   function addDate() {
     if (!canSkip) {
